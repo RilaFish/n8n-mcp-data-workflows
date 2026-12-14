@@ -1,0 +1,258 @@
+{
+  "name": "01 - Daily SAM.gov & Grants.gov Federal RFP Radar (RilaFish)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Daily SAM.gov & Grants.gov RFP Radar\nSet `APIFY_TOKEN` and `ALERT_WEBHOOK_URL` in n8n env vars.\nDocs: https://rilafish.github.io/blog/sam-gov-federal-contracts-ai-radar/\nPricing: $0.0025/opportunity (2,000/mo on $5 Apify free tier).",
+        "height": 180,
+        "width": 460
+      },
+      "id": "rf-govcon-note",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 7 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "rf-govcon-trigger",
+      "name": "Weekday 07:00 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/rilafish~us-federal-contracts-grants-mcp/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"sources\": [\n    \"sam.gov\",\n    \"grants.gov\"\n  ],\n  \"keywords\": \"AI software cloud cybersecurity\",\n  \"naicsCodes\": [\n    \"541511\",\n    \"541512\",\n    \"541519\"\n  ],\n  \"setAside\": [\n    \"SBA\",\n    \"8(a)\",\n    \"SDVOSB\"\n  ],\n  \"grantsStatuses\": [\n    \"posted\",\n    \"forecasted\"\n  ],\n  \"activeOnly\": true,\n  \"postedWithinDays\": 2,\n  \"maxItems\": 40\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "rf-govcon-apify",
+      "name": "Fetch SAM.gov & Grants.gov Opportunities",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-govcon-1",
+              "leftValue": "={{ $json.daysUntilDeadline }}",
+              "rightValue": 3,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "rf-govcon-if",
+      "name": "Has Open Deadline & Contact?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "solicitationNumber",
+              "value": "={{ $json.solicitationNumber || $json.opportunityId }}",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "agency",
+              "value": "={{ $json.agency }}",
+              "type": "string"
+            },
+            {
+              "id": "f4",
+              "name": "setAside",
+              "value": "={{ $json.setAside || \"Open\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f5",
+              "name": "daysUntilDeadline",
+              "value": "={{ $json.daysUntilDeadline }}",
+              "type": "number"
+            },
+            {
+              "id": "f6",
+              "name": "contactEmail",
+              "value": "={{ ($json.extractedEmails && $json.extractedEmails[0]) || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "f7",
+              "name": "source",
+              "value": "={{ $json.source }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "rf-govcon-set",
+      "name": "Format Alert Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALERT_WEBHOOK_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"[Federal RFP] \" + $json.title + \" (\" + $json.agency + \") | Solicitation: \" + $json.solicitationNumber + \" | Due in \" + $json.daysUntilDeadline + \"d | Contact: \" + $json.contactEmail, record: $json }) }}",
+        "options": {}
+      },
+      "id": "rf-govcon-webhook",
+      "name": "Send to Slack / CRM Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        280
+      ]
+    }
+  ],
+  "connections": {
+    "Weekday 07:00 Schedule": {
+      "main": [
+        [
+          {
+            "node": "Fetch SAM.gov & Grants.gov Opportunities",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SAM.gov & Grants.gov Opportunities": {
+      "main": [
+        [
+          {
+            "node": "Has Open Deadline & Contact?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Open Deadline & Contact?": {
+      "main": [
+        [
+          {
+            "node": "Format Alert Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Alert Payload": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack / CRM Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "10000000-0000-4000-8000-000000000001",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "rilafish"
+    },
+    {
+      "name": "govcon"
+    },
+    {
+      "name": "apify"
+    }
+  ]
+}

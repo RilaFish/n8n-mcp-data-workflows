@@ -1,0 +1,252 @@
+{
+  "name": "06 - Google Patents Competitor IP & Prior-Art Watch (RilaFish)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly Competitor Patent Watchlist\nSet `APIFY_TOKEN` and `ALERT_WEBHOOK_URL` in n8n env vars.\nDocs: https://rilafish.github.io/blog/google-patents-prior-art-ai-agent-mcp/\nPricing: $0.005/patent (1,000/mo on $5 Apify free tier).",
+        "height": 180,
+        "width": 460
+      },
+      "id": "rf-patents-note",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "rf-patents-trigger",
+      "name": "Weekly Monday 08:30 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/rilafish~google-patents-prior-art-mcp/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"query\": \"solid state battery electrolyte\",\n  \"cpcCode\": \"H01M10/0562\",\n  \"country\": \"US\",\n  \"status\": \"GRANT\",\n  \"afterDate\": \"2024-01-01\",\n  \"sortBy\": \"new\",\n  \"includeFullClaims\": true,\n  \"includeCitations\": true,\n  \"maxItems\": 20,\n  \"onlyNew\": true\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "rf-patents-apify",
+      "name": "Fetch Newly Published Competitor Patents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-pat-1",
+              "leftValue": "={{ ($json.independentClaims && $json.independentClaims.length) || $json.claimsCount || 0 }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "rf-patents-if",
+      "name": "Has Independent Claims?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "g1",
+              "name": "patentNumber",
+              "value": "={{ $json.patentNumber }}",
+              "type": "string"
+            },
+            {
+              "id": "g2",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "g3",
+              "name": "assignee",
+              "value": "={{ ($json.assignees && $json.assignees[0]) || \"Unknown\" }}",
+              "type": "string"
+            },
+            {
+              "id": "g4",
+              "name": "expirationDate",
+              "value": "={{ $json.expirationDate || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "g5",
+              "name": "claim1",
+              "value": "={{ ($json.independentClaims && $json.independentClaims[0] || \"\").slice(0, 350) }}",
+              "type": "string"
+            },
+            {
+              "id": "g6",
+              "name": "pdfUrl",
+              "value": "={{ $json.pdfUrl || $json.googlePatentsUrl }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "rf-patents-set",
+      "name": "Format Alert Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALERT_WEBHOOK_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"[New Patent] \" + $json.patentNumber + \" — \" + $json.title + \" (Assignee: \" + $json.assignee + \", Exp: \" + $json.expirationDate + \") | PDF: \" + $json.pdfUrl, record: $json }) }}",
+        "options": {}
+      },
+      "id": "rf-patents-webhook",
+      "name": "Send to Slack / CRM Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        280
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly Monday 08:30 Schedule": {
+      "main": [
+        [
+          {
+            "node": "Fetch Newly Published Competitor Patents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Newly Published Competitor Patents": {
+      "main": [
+        [
+          {
+            "node": "Has Independent Claims?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Independent Claims?": {
+      "main": [
+        [
+          {
+            "node": "Format Alert Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Alert Payload": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack / CRM Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "10000000-0000-4000-8000-000000000006",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "rilafish"
+    },
+    {
+      "name": "patents"
+    },
+    {
+      "name": "ip"
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+{
+  "name": "04 - Shopify App Store Competitor Churn Alerts (RilaFish)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Shopify Competitor 1-2 Star Churn Radar\nSet `APIFY_TOKEN` and `ALERT_WEBHOOK_URL` in n8n env vars.\nDocs: https://rilafish.github.io/blog/shopify-app-churn-leads-n8n-workflow/\nPricing: $0.0035/record (1,428/mo on $5 Apify free tier).",
+        "height": 180,
+        "width": 460
+      },
+      "id": "rf-shopify-note",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "rf-shopify-trigger",
+      "name": "Daily 09:00 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/rilafish~shopify-app-store-leads-mcp/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"mode\": \"reviews\",\n  \"appHandlesOrUrls\": [\n    \"klaviyo-email-marketing\",\n    \"privy\",\n    \"omnisend\"\n  ],\n  \"reviewRatings\": [\n    1,\n    2\n  ],\n  \"reviewSortBy\": \"newest\",\n  \"maxItems\": 30\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "rf-shopify-apify",
+      "name": "Extract Competitor 1-2 Star Churn Reviews",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-shop-1",
+              "leftValue": "={{ Number($json.rating) }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "rf-shopify-if",
+      "name": "Rating <= 2 Stars?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "s1",
+              "name": "appHandle",
+              "value": "={{ $json.appHandle }}",
+              "type": "string"
+            },
+            {
+              "id": "s2",
+              "name": "merchantName",
+              "value": "={{ $json.merchantName || $json.authorName || \"Shopify Merchant\" }}",
+              "type": "string"
+            },
+            {
+              "id": "s3",
+              "name": "rating",
+              "value": "={{ $json.rating }}",
+              "type": "number"
+            },
+            {
+              "id": "s4",
+              "name": "churnSignals",
+              "value": "={{ Array.isArray($json.churnSignals) ? $json.churnSignals.join(\", \") : \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "s5",
+              "name": "reviewBody",
+              "value": "={{ ($json.reviewBody || $json.body || \"\").slice(0, 400) }}",
+              "type": "string"
+            },
+            {
+              "id": "s6",
+              "name": "country",
+              "value": "={{ $json.country || \"\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "rf-shopify-set",
+      "name": "Format Alert Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALERT_WEBHOOK_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"[Shopify Churn Lead] \" + $json.rating + \"★ on \" + $json.appHandle + \" by \" + $json.merchantName + \" (\" + $json.country + \") | Signals: \" + $json.churnSignals + \" — \" + $json.reviewBody, record: $json }) }}",
+        "options": {}
+      },
+      "id": "rf-shopify-webhook",
+      "name": "Send to Slack / CRM Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        280
+      ]
+    }
+  ],
+  "connections": {
+    "Daily 09:00 Schedule": {
+      "main": [
+        [
+          {
+            "node": "Extract Competitor 1-2 Star Churn Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Competitor 1-2 Star Churn Reviews": {
+      "main": [
+        [
+          {
+            "node": "Rating <= 2 Stars?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rating <= 2 Stars?": {
+      "main": [
+        [
+          {
+            "node": "Format Alert Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Alert Payload": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack / CRM Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "10000000-0000-4000-8000-000000000004",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "rilafish"
+    },
+    {
+      "name": "shopify"
+    },
+    {
+      "name": "churn"
+    }
+  ]
+}

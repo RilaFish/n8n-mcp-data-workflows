@@ -1,0 +1,252 @@
+{
+  "name": "02 - Apple Podcasts Verified Host Email Outreach (RilaFish)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Apple Podcasts Host Email Outreach\nSet `APIFY_TOKEN` and `ALERT_WEBHOOK_URL` in n8n env vars.\nDocs: https://rilafish.github.io/apple-podcasts-leads-mcp/\nPricing: $0.004/lead (1,250/mo on $5 Apify free tier).",
+        "height": 180,
+        "width": 460
+      },
+      "id": "rf-podcasts-note",
+      "name": "Setup Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "rf-podcasts-trigger",
+      "name": "Weekly Monday 09:00 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/rilafish~apple-podcasts-leads-mcp/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "={{ \"Bearer \" + $env.APIFY_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"keywords\": [\n    \"B2B SaaS\",\n    \"AI startup\",\n    \"ecommerce founders\"\n  ],\n  \"country\": \"us\",\n  \"onlyWithEmail\": true,\n  \"onlyActive\": true,\n  \"activeWithinDays\": 60,\n  \"onlyAcceptsGuests\": true,\n  \"enrichWebsiteContacts\": true,\n  \"maxItems\": 30\n}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "rf-podcasts-apify",
+      "name": "Discover Active Podcasts with Host Emails",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-pod-1",
+              "leftValue": "={{ $json.contactEmail }}",
+              "rightValue": "@",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "rf-podcasts-if",
+      "name": "Has Verified Contact Email?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        740,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p1",
+              "name": "title",
+              "value": "={{ $json.title }}",
+              "type": "string"
+            },
+            {
+              "id": "p2",
+              "name": "hostOrAuthor",
+              "value": "={{ $json.hostOrAuthor }}",
+              "type": "string"
+            },
+            {
+              "id": "p3",
+              "name": "contactEmail",
+              "value": "={{ $json.contactEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "p4",
+              "name": "episodeCount",
+              "value": "={{ $json.episodeCount }}",
+              "type": "number"
+            },
+            {
+              "id": "p5",
+              "name": "latestEpisode",
+              "value": "={{ ($json.recentEpisodeTitles && $json.recentEpisodeTitles[0]) || \"\" }}",
+              "type": "string"
+            },
+            {
+              "id": "p6",
+              "name": "websiteUrl",
+              "value": "={{ $json.websiteUrl || $json.applePodcastsUrl }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "rf-podcasts-set",
+      "name": "Format Alert Payload",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1000,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.ALERT_WEBHOOK_URL }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ text: \"[Podcast Lead] \" + $json.title + \" (Host: \" + $json.hostOrAuthor + \") | Email: \" + $json.contactEmail + \" | Episodes: \" + $json.episodeCount, record: $json }) }}",
+        "options": {}
+      },
+      "id": "rf-podcasts-webhook",
+      "name": "Send to Slack / CRM Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1260,
+        280
+      ]
+    }
+  ],
+  "connections": {
+    "Weekly Monday 09:00 Schedule": {
+      "main": [
+        [
+          {
+            "node": "Discover Active Podcasts with Host Emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discover Active Podcasts with Host Emails": {
+      "main": [
+        [
+          {
+            "node": "Has Verified Contact Email?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Verified Contact Email?": {
+      "main": [
+        [
+          {
+            "node": "Format Alert Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Alert Payload": {
+      "main": [
+        [
+          {
+            "node": "Send to Slack / CRM Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "10000000-0000-4000-8000-000000000002",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "rilafish"
+    },
+    {
+      "name": "podcasts"
+    },
+    {
+      "name": "outreach"
+    }
+  ]
+}
