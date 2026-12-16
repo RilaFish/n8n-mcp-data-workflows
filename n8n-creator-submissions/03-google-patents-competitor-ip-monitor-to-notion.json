@@ -1,0 +1,401 @@
+{
+  "name": "Weekly Competitor Patent & Prior-Art IP Monitor to Notion & Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## What this workflow does\nTracks newly published competitor patents and prior art every week via **RilaFish Google Patents & Prior-Art Claims** on Apify.\n\n- Queries USPTO, EPO, WIPO/PCT, and global offices by keyword, assignee, or CPC code with `onlyNew: true` deduplication.\n- Parses independent claims, assignees, inventors, CPC classifications, and publication dates into a clean patent brief.\n- Saves each new patent as a structured page in a **Notion Database** and sends a single consolidated weekly summary to **Slack**.",
+        "height": 260,
+        "width": 440,
+        "color": 5
+      },
+      "id": "note-pat-overview",
+      "name": "Sticky Note - What This Workflow Does",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup in 3 steps\n1. **Apify API Header Auth**: Create a *Header Auth* credential in n8n with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. **Set Watchlist**: Open **Configure Patent Watchlist** to set your `query`, optional `assignee` (competitor name), `cpcCode`, and `country` (`ALL`, `US`, `EP`, `WO`).\n3. **Connect Notion & Slack**: Select your Notion API credential + replace `YOUR_NOTION_DATABASE_ID` (database with Title column `Name`), and attach your Slack credential + `YOUR_SLACK_CHANNEL_ID`.",
+        "height": 260,
+        "width": 440,
+        "color": 4
+      },
+      "id": "note-pat-setup",
+      "name": "Sticky Note - Setup in 3 Steps",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Customization Tips\n- **Multiple competitors**: Add a **Split Out** node before **Fetch New Competitor Patents (Apify)** to monitor an array of competitor assignee names.\n- **AI claim analysis**: Insert an OpenAI / Anthropic / Gemini node after **Build Structured Patent Brief** to score infringement risk against your own product claims.\n- **Incremental billing**: `onlyNew: true` skips previously seen patent numbers at `$0` cost.",
+        "height": 260,
+        "width": 440,
+        "color": 6
+      },
+      "id": "note-pat-tips",
+      "name": "Sticky Note - Customization Tips",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "pat-schedule-trigger",
+      "name": "Weekly Monday 09:00 Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -220,
+        240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "pat-manual-trigger",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "pat-query",
+              "name": "query",
+              "value": "solid state battery electrolyte",
+              "type": "string"
+            },
+            {
+              "id": "pat-assignee",
+              "name": "assignee",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "pat-country",
+              "name": "country",
+              "value": "US",
+              "type": "string"
+            },
+            {
+              "id": "pat-max-items",
+              "name": "maxItems",
+              "value": 20,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pat-config-set",
+      "name": "Configure Patent Watchlist",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/rilafish~google-patents-prior-art-mcp/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: $json.query, assignee: $json.assignee, country: $json.country, sortBy: 'newest', includeFullClaims: true, includeCitations: true, onlyNew: true, maxItems: $json.maxItems }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "pat-apify-http",
+      "name": "Fetch New Competitor Patents (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_APIFY_HEADER_AUTH_CREDENTIAL_ID",
+          "name": "Apify Bearer Token (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-pat-valid",
+              "leftValue": "={{ String($json.patentNumber || '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "pat-filter-valid",
+      "name": "Has Valid Patent Record?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        560,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map((item) => {\n  const p = item.json || {};\n  const assignees = Array.isArray(p.assignees) ? p.assignees.join(', ') : (p.assignee || 'Unassigned');\n  const cpc = Array.isArray(p.cpcCodes) ? p.cpcCodes.slice(0, 5).join(', ') : '';\n  const indepClaims = Array.isArray(p.independentClaims) ? p.independentClaims : [];\n  const firstClaim = indepClaims[0] ? String(indepClaims[0]).slice(0, 600) : 'No independent claim extracted.';\n  const abstractText = String(p.abstract || '').slice(0, 700);\n\n  const briefText = [\n    `Patent: ${p.patentNumber}`,\n    `Title: ${p.title || 'Untitled'}`,\n    `Assignee(s): ${assignees}`,\n    `Published: ${p.publicationDate || 'N/A'} | Status: ${p.legalStatus || 'N/A'}`,\n    cpc ? `CPC Codes: ${cpc}` : null,\n    `URL: ${p.url || ''}`,\n    p.pdfUrl ? `PDF: ${p.pdfUrl}` : null,\n    '',\n    `Abstract: ${abstractText}`,\n    '',\n    `Claim 1 Preview (${indepClaims.length} independent claims total): ${firstClaim}`,\n  ].filter(Boolean).join('\\n');\n\n  return {\n    json: {\n      patentNumber: p.patentNumber,\n      pageTitle: `${p.patentNumber} — ${String(p.title || 'Untitled').slice(0, 90)}`,\n      title: p.title || 'Untitled',\n      assignees,\n      publicationDate: p.publicationDate || '',\n      independentClaimsCount: indepClaims.length,\n      cpcCodes: cpc,\n      url: p.url || '',\n      pdfUrl: p.pdfUrl || '',\n      briefText,\n      slackBullet: `• *${p.patentNumber}* — ${p.title || 'Untitled'} (${assignees}) — ${p.url || ''}`,\n    },\n  };\n});"
+      },
+      "id": "pat-code-brief",
+      "name": "Build Structured Patent Brief",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        820,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "create",
+        "databaseId": {
+          "__rl": true,
+          "value": "YOUR_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "title": "={{ $json.pageTitle }}",
+        "blockUi": {
+          "blockValues": [
+            {
+              "type": "paragraph",
+              "textContent": "={{ $json.briefText }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pat-notion-save",
+      "name": "Save Patent Brief to Notion",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        1080,
+        160
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "YOUR_NOTION_CREDENTIAL_ID",
+          "name": "Notion API Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "slackBullet"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pat-aggregate",
+      "name": "Aggregate Weekly Patent List",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        1080,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ `:shield: *Weekly Competitor Patent Monitor (${Array.isArray($json.slackBullet) ? $json.slackBullet.length : 0} new filings saved to Notion)*\\n\\n${Array.isArray($json.slackBullet) ? $json.slackBullet.slice(0, 15).join('\\n') : 'No new patents found.'}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "pat-slack-digest",
+      "name": "Post Weekly IP Digest to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        360
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Monday 09:00 Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Patent Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Patent Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Patent Watchlist": {
+      "main": [
+        [
+          {
+            "node": "Fetch New Competitor Patents (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch New Competitor Patents (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Has Valid Patent Record?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Valid Patent Record?": {
+      "main": [
+        [
+          {
+            "node": "Build Structured Patent Brief",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Build Structured Patent Brief": {
+      "main": [
+        [
+          {
+            "node": "Save Patent Brief to Notion",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Aggregate Weekly Patent List",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Weekly Patent List": {
+      "main": [
+        [
+          {
+            "node": "Post Weekly IP Digest to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "google-patents-ip-monitor-notion-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "Research"
+    },
+    {
+      "name": "Patents"
+    },
+    {
+      "name": "Notion"
+    },
+    {
+      "name": "Apify"
+    }
+  ]
+}

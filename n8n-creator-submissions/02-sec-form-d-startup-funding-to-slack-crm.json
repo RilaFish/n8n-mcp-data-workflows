@@ -1,0 +1,442 @@
+{
+  "name": "Daily SEC Form D $1M+ Startup Funding Alerts to Slack & CRM Sheet",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## What this workflow does\nMonitors official SEC EDGAR Form D private placement filings every weekday morning via **RilaFish SEC Form D Startup Funding & VC Deal Leads** on Apify.\n\n- Excludes pooled investment / hedge funds so you only see real operating startups.\n- Filters for newly funded companies that raised **$1,000,000+** in equity.\n- Logs structured startup profiles (issuer, state, amount sold, Rule 506(b)/506(c), executive officers, issuer phone, and EDGAR link) to **Google Sheets** (or swap in HubSpot) and posts instant deal-flow alerts to **Slack**.",
+        "height": 260,
+        "width": 440,
+        "color": 5
+      },
+      "id": "note-sec-overview",
+      "name": "Sticky Note - What This Workflow Does",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup in 3 steps\n1. **Apify API Header Auth**: Create a *Header Auth* credential in n8n with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. **Edit Deal Filters**: Open **Configure Deal-Flow Filters** to customize `lookbackDays`, `minAmountSoldUsd`, `states`, and `industryGroups`. `onlyNew: true` prevents duplicate alerts across daily runs.\n3. **Connect Slack & Google Sheets**: Attach your Slack OAuth2 credential (`YOUR_SLACK_CHANNEL_ID`) and Google Sheets OAuth2 credential (`YOUR_GOOGLE_SHEET_ID`).",
+        "height": 260,
+        "width": 440,
+        "color": 4
+      },
+      "id": "note-sec-setup",
+      "name": "Sticky Note - Setup in 3 Steps",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Customization & HubSpot CRM Tips\n- **HubSpot integration**: Replace or pair the **Log Funded Startup to Sheet** node with n8n's native **HubSpot** node (`Company -> Create/Update`) mapped to `companyName`, `issuerPhone`, `state`, and `totalAmountSoldUsd`.\n- **Cost control**: Apify Pay-Per-Event charges only per delivered filing (`$0` on skipped duplicates when `onlyNew: true`).\n- **Security**: Zero hardcoded tokens, personal IDs, or webhooks.",
+        "height": 260,
+        "width": 440,
+        "color": 6
+      },
+      "id": "note-sec-tips",
+      "name": "Sticky Note - Customization Tips",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 8 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "sec-schedule-trigger",
+      "name": "Weekday 08:30 Deal-Flow Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -220,
+        240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "sec-manual-trigger",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "sec-lookback",
+              "name": "lookbackDays",
+              "value": 7,
+              "type": "number"
+            },
+            {
+              "id": "sec-min-sold",
+              "name": "minAmountSoldUsd",
+              "value": 1000000,
+              "type": "number"
+            },
+            {
+              "id": "sec-states",
+              "name": "states",
+              "value": "={{ [\"CA\", \"NY\", \"TX\", \"MA\", \"WA\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "sec-industries",
+              "name": "industryGroups",
+              "value": "={{ [\"Technology\", \"Other Technology\", \"Biotechnology\", \"Health Care\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "sec-max-items",
+              "name": "maxItems",
+              "value": 40,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sec-config-set",
+      "name": "Configure Deal-Flow Filters",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/rilafish~sec-form-d-funding-leads-mcp/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ query: '', lookbackDays: $json.lookbackDays, includeAmendments: false, excludePooledFunds: true, industryGroups: $json.industryGroups, states: $json.states, minAmountSoldUsd: $json.minAmountSoldUsd, onlyWithPhone: false, onlyNew: true, maxItems: $json.maxItems }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "sec-apify-http",
+      "name": "Fetch New SEC Form D Filings (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_APIFY_HEADER_AUTH_CREDENTIAL_ID",
+          "name": "Apify Bearer Token (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-sec-amount",
+              "leftValue": "={{ Number($json.totalAmountSoldUsd || 0) }}",
+              "rightValue": 1000000,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "cond-sec-operating",
+              "leftValue": "={{ Boolean($json.isPooledInvestmentFund) }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "sec-filter-if",
+      "name": "Filter Operating Startups >= $1M Raised",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        560,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "lead-company",
+              "name": "companyName",
+              "value": "={{ $json.companyName || 'Unknown Issuer' }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-sold",
+              "name": "totalAmountSoldUsd",
+              "value": "={{ Number($json.totalAmountSoldUsd || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "lead-offering",
+              "name": "totalOfferingAmountUsd",
+              "value": "={{ Number($json.totalOfferingAmountUsd || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "lead-industry",
+              "name": "industryGroup",
+              "value": "={{ $json.industryGroup || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-state",
+              "name": "state",
+              "value": "={{ $json.businessAddress?.stateOrCountry || $json.state || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-phone",
+              "name": "issuerPhone",
+              "value": "={{ $json.issuerPhone || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-executives",
+              "name": "executives",
+              "value": "={{ Array.isArray($json.relatedPersons) ? $json.relatedPersons.slice(0, 3).map(p => p.fullName || [p.firstName, p.lastName].filter(Boolean).join(' ')).filter(Boolean).join(', ') : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-date",
+              "name": "filingDate",
+              "value": "={{ $json.filingDate || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "lead-url",
+              "name": "edgarFilingUrl",
+              "value": "={{ $json.edgarFilingUrl || $json.filingUrl || '' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sec-format-lead",
+      "name": "Format Startup Funding Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        820,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ `:rocket: *New $1M+ SEC Form D Funding: ${$json.companyName}*\\n*Amount Sold:* $${Number($json.totalAmountSoldUsd).toLocaleString()} (Offering: $${Number($json.totalOfferingAmountUsd).toLocaleString()})\\n*Industry:* ${$json.industryGroup || 'N/A'} | *State:* ${$json.state || 'N/A'} | *Filed:* ${$json.filingDate}\\n*Executives:* ${$json.executives || 'See filing'} | *Phone:* ${$json.issuerPhone || 'N/A'}\\n*SEC EDGAR:* ${$json.edgarFilingUrl}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "sec-slack-alert",
+      "name": "Post Deal-Flow Alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1080,
+        160
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "SEC_Form_D_Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sec-sheets-log",
+      "name": "Log Funded Startup to CRM Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1080,
+        340
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekday 08:30 Deal-Flow Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Deal-Flow Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Deal-Flow Filters",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Deal-Flow Filters": {
+      "main": [
+        [
+          {
+            "node": "Fetch New SEC Form D Filings (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch New SEC Form D Filings (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Filter Operating Startups >= $1M Raised",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Operating Startups >= $1M Raised": {
+      "main": [
+        [
+          {
+            "node": "Format Startup Funding Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format Startup Funding Lead": {
+      "main": [
+        [
+          {
+            "node": "Post Deal-Flow Alert to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Funded Startup to CRM Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "sec-form-d-funding-slack-crm-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "Sales"
+    },
+    {
+      "name": "VC"
+    },
+    {
+      "name": "SEC"
+    },
+    {
+      "name": "Apify"
+    }
+  ]
+}

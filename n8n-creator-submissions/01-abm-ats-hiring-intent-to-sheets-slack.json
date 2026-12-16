@@ -1,0 +1,421 @@
+{
+  "name": "ABM ATS Hiring-Intent Enricher to Google Sheets & Slack",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## What this workflow does\nEnriches a target account list by detecting each company's live public ATS (Greenhouse, Ashby, Lever, SmartRecruiters, Workable) via **RilaFish ATS Hiring Intent Enricher** on Apify.\n\n- Extracts open role counts, department split, Eng-to-GTM ratio, detected tech stack, USD salary bands, and buying-intent triggers (`AI_INFRA_BUILD`, `ENTERPRISE_UPMARKET_EXPANSION`, `SECURITY_COMPLIANCE_PUSH`, `REVOPS_GTM_SCALING`, etc.).\n- Filters for accounts showing active buying-intent triggers (`intentTriggers.length > 0`).\n- Appends qualified ABM accounts to **Google Sheets** and posts a formatted alert to **Slack**.",
+        "height": 260,
+        "width": 440,
+        "color": 5
+      },
+      "id": "note-abm-overview",
+      "name": "Sticky Note - What This Workflow Does",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -240,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup in 3 steps\n1. **Apify API Header Auth**: Create a *Header Auth* credential in n8n with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN` (get a free $5/mo token at apify.com).\n2. **Configure Target Companies**: Open the **Configure Target Companies** node and replace the example domains with your ABM target list (or connect a Google Sheets / CRM reader upstream).\n3. **Connect Google Sheets & Slack**: Select your Google Sheets OAuth2 credential + replace `YOUR_GOOGLE_SHEET_ID`, and select your Slack credential + replace `YOUR_SLACK_CHANNEL_ID`.",
+        "height": 260,
+        "width": 440,
+        "color": 4
+      },
+      "id": "note-abm-setup",
+      "name": "Sticky Note - Setup in 3 Steps",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Customization & Scaling Tips\n- **Trigger cadence**: Runs weekly on Monday 08:00 by default; click **Test workflow** for immediate manual runs.\n- **Zero-auth quick preview**: Test any single domain live before batch runs at https://rilafish.dev/tools/ats-checker/\n- **Filter tuning**: Edit **Has Buying-Intent Signals?** to require specific triggers (e.g. `SECURITY_COMPLIANCE_PUSH`) or minimum `totalOpenRoles`.\n- **No hardcoded secrets**: All credentials use native n8n credential stubs.",
+        "height": 260,
+        "width": 440,
+        "color": 6
+      },
+      "id": "note-abm-tips",
+      "name": "Sticky Note - Customization Tips",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        720,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "abm-schedule-trigger",
+      "name": "Weekly Monday 08:00 Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -220,
+        240
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "abm-manual-trigger",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -220,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-companies",
+              "name": "companies",
+              "value": "={{ [\"stripe.com\", \"openai.com\", \"figma.com\", \"linear.app\", \"anthropic.com\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "cfg-max-jobs",
+              "name": "maxJobsPerCompany",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "cfg-only-new",
+              "name": "onlyNew",
+              "value": false,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "abm-config-set",
+      "name": "Configure Target Companies",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        40,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/rilafish~ats-hiring-intent-enricher-mcp/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ companies: $json.companies, maxJobsPerCompany: $json.maxJobsPerCompany, onlyNew: $json.onlyNew }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "abm-apify-http",
+      "name": "Enrich ATS & Hiring Intent (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        320
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "YOUR_APIFY_HEADER_AUTH_CREDENTIAL_ID",
+          "name": "Apify Bearer Token (Header Auth)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-intent-present",
+              "leftValue": "={{ Array.isArray($json.intentTriggers) ? $json.intentTriggers.length : 0 }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "abm-filter-intent",
+      "name": "Has Buying-Intent Signals?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        560,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "out-company",
+              "name": "company",
+              "value": "={{ $json.companyInput || $json.matchedSlug || $json.companyName || 'Unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "out-ats",
+              "name": "atsProvider",
+              "value": "={{ $json.atsProvider || 'unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "out-roles",
+              "name": "totalOpenRoles",
+              "value": "={{ Number($json.totalOpenRoles || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "out-ratio",
+              "name": "engToGtmRatio",
+              "value": "={{ $json.engToGtmRatio ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "out-triggers",
+              "name": "intentTriggers",
+              "value": "={{ Array.isArray($json.intentTriggers) ? $json.intentTriggers.join(', ') : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "out-tech",
+              "name": "techStack",
+              "value": "={{ Array.isArray($json.techStack) ? $json.techStack.join(', ') : '' }}",
+              "type": "string"
+            },
+            {
+              "id": "out-remote",
+              "name": "remoteSharePct",
+              "value": "={{ Number($json.remoteSharePct || 0) }}",
+              "type": "number"
+            },
+            {
+              "id": "out-board",
+              "name": "boardUrl",
+              "value": "={{ $json.boardUrl || '' }}",
+              "type": "string"
+            },
+            {
+              "id": "out-checked",
+              "name": "checkedAt",
+              "value": "={{ $json.checkedAt || $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "abm-normalize-row",
+      "name": "Normalize ABM Account Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        820,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "ABM_Hiring_Signals",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "abm-google-sheets",
+      "name": "Append High-Intent Account to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1080,
+        160
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "YOUR_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ `:dart: *High-Intent ABM Hiring Signal: ${$json.company}*\\n*ATS:* ${$json.atsProvider} | *Open Roles:* ${$json.totalOpenRoles} | *Remote:* ${$json.remoteSharePct}%\\n*Intent Triggers:* ${$json.intentTriggers}\\n*Detected Tech Stack:* ${$json.techStack || 'None listed'}\\n*Career Board:* ${$json.boardUrl}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "abm-slack-alert",
+      "name": "Send ABM Hiring-Intent Alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1080,
+        340
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "name": "Slack Account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Weekly Monday 08:00 Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Target Companies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Configure Target Companies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Target Companies": {
+      "main": [
+        [
+          {
+            "node": "Enrich ATS & Hiring Intent (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich ATS & Hiring Intent (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Has Buying-Intent Signals?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Buying-Intent Signals?": {
+      "main": [
+        [
+          {
+            "node": "Normalize ABM Account Row",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Normalize ABM Account Row": {
+      "main": [
+        [
+          {
+            "node": "Append High-Intent Account to Sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send ABM Hiring-Intent Alert to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "abm-ats-hiring-intent-v1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "ABM"
+    },
+    {
+      "name": "Sales"
+    },
+    {
+      "name": "RevOps"
+    },
+    {
+      "name": "Apify"
+    }
+  ]
+}
