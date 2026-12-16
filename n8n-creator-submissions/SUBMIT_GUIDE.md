@@ -13,10 +13,10 @@ Every JSON file in this directory adheres strictly to [n8n Template Submission G
 ## Template 1: `01-abm-ats-hiring-intent-to-sheets-slack.json`
 
 ### Title
-`ABM ATS Hiring-Intent Enricher: Detect Greenhouse, Ashby & Lever Signals to Google Sheets & Slack`
+`Zero-Key ABM ATS Hiring-Intent Enricher: Detect Greenhouse, Ashby & Lever Signals to Google Sheets & Slack`
 
 ### Short Description
-`Automatically detect target accounts' ATS platforms (Greenhouse, Ashby, Lever, SmartRecruiters, Workable), extract hiring-intent triggers and tech stack signals via Apify, log qualified accounts to Google Sheets, and alert Slack.`
+`Automatically detect target accounts' ATS platforms (Greenhouse, Ashby, Lever, SmartRecruiters, Workable) via a zero-API-key REST endpoint, extract hiring-intent triggers and tech stack signals, log qualified accounts to Google Sheets, and alert Slack.`
 
 ### Categories
 - `Sales`
@@ -27,32 +27,29 @@ Every JSON file in this directory adheres strictly to [n8n Template Submission G
 ```markdown
 ## How it works
 
-This workflow turns public job boards into real-time B2B buying-intent alerts for RevOps and outbound sales teams:
+This workflow turns public job boards into real-time B2B buying-intent alerts for RevOps and outbound sales teams with zero API keys needed for enrichment:
 
 1. **Schedule or Manual Trigger**: Runs every Monday at 08:00 (or on demand via Manual Test Trigger).
-2. **Configure Target Companies**: Centralizes your target domain list (e.g. `stripe.com`, `openai.com`, `figma.com`, `linear.app`) and `maxJobsPerCompany` in one editable Set node.
-3. **Enrich ATS & Hiring Intent (Apify)**: Calls the `rilafish/ats-hiring-intent-enricher-mcp` Apify Actor over HTTPS to detect each company's live public ATS (Greenhouse, Ashby, Lever, SmartRecruiters, Workable) and extract open role counts, department splits, Eng-to-GTM ratio, detected tech stack, USD salary bands, and structured buying-intent triggers (`AI_INFRA_BUILD`, `ENTERPRISE_UPMARKET_EXPANSION`, `SECURITY_COMPLIANCE_PUSH`, `REVOPS_GTM_SCALING`, etc.).
+2. **Configure Target Companies & Split Domains**: Centralizes your target domain list (e.g. `stripe.com`, `openai.com`, `figma.com`, `linear.app`, `anthropic.com`) in one editable Set node and splits them into individual items.
+3. **Fetch Live ATS & Hiring Signals**: Calls the free, public, zero-auth endpoint `GET https://mcp.rilafish.dev/api/ats-check?company={{ $json.domain }}` to detect each company's live ATS (Greenhouse, Ashby, Lever, SmartRecruiters, Workable) and extract open role counts, department splits, Eng-to-GTM ratio, detected tech stack, USD salary bands, remote share %, and structured buying-intent triggers (`AI_INFRA_BUILD`, `ENTERPRISE_UPMARKET_EXPANSION`, `SECURITY_COMPLIANCE_PUSH`, `REVOPS_GTM_SCALING`, etc.).
 4. **Has Buying-Intent Signals?**: Filters out quiet accounts and only routes accounts with one or more active buying-intent triggers (`intentTriggers.length > 0`).
 5. **Normalize & Deliver**: Flattens each qualified account into clean columns, appends a row to **Google Sheets**, and posts a rich alert to **Slack** with the career board URL.
 
 ## Set up steps
 
-1. **Create an Apify Header Auth credential** in n8n:
-   - Credential type: **Header Auth**
-   - Header Name: `Authorization`
-   - Header Value: `Bearer YOUR_APIFY_TOKEN` (Apify's free plan includes $5/month in platform credits).
-2. **Edit target companies**: Open the **Configure Target Companies** node and replace the example domains with your ABM target list (or connect a Google Sheets / CRM reader upstream).
+1. **Test enrichment immediately (zero API key required)**: Click **Test workflow** to verify live Greenhouse/Ashby JSON output from `https://mcp.rilafish.dev/api/ats-check` right away.
+2. **Edit target companies**: Open **Configure Target Companies** and replace the example domains with your ABM target list (or connect a Google Sheets / CRM reader upstream).
 3. **Connect Google Sheets and Slack**:
    - Attach your Google Sheets OAuth2 credential and replace `YOUR_GOOGLE_SHEET_ID` with your spreadsheet ID (with a sheet tab named `ABM_Hiring_Signals`).
    - Attach your Slack OAuth2 credential and replace `YOUR_SLACK_CHANNEL_ID` with your sales alerts channel ID.
-4. Click **Test workflow** to verify live enrichment, then toggle **Active** for weekly runs.
+4. Toggle **Active** for automated weekly runs.
 
 ## Requirements
 
-- An [Apify](https://apify.com/) account and API token (free $5/month credits work out of the box).
+- No API key required for the ATS hiring-signal lookup (`https://mcp.rilafish.dev/api/ats-check`, up to 12 checks/min per IP).
 - A Google Sheets account with a destination spreadsheet.
 - A Slack workspace and channel for alerts.
-- Zero-auth single-company live preview tool: [rilafish.dev/tools/ats-checker](https://rilafish.dev/tools/ats-checker/)
+- Zero-auth interactive browser preview tool: [rilafish.dev/tools/ats-checker](https://rilafish.dev/tools/ats-checker/)
 ```
 
 ---

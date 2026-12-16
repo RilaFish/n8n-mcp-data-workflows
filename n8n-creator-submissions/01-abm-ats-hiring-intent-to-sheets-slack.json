@@ -1,9 +1,9 @@
 {
-  "name": "ABM ATS Hiring-Intent Enricher to Google Sheets & Slack",
+  "name": "Zero-Key ABM ATS Hiring-Intent Enricher to Google Sheets & Slack",
   "nodes": [
     {
       "parameters": {
-        "content": "## What this workflow does\nEnriches a target account list by detecting each company's live public ATS (Greenhouse, Ashby, Lever, SmartRecruiters, Workable) via **RilaFish ATS Hiring Intent Enricher** on Apify.\n\n- Extracts open role counts, department split, Eng-to-GTM ratio, detected tech stack, USD salary bands, and buying-intent triggers (`AI_INFRA_BUILD`, `ENTERPRISE_UPMARKET_EXPANSION`, `SECURITY_COMPLIANCE_PUSH`, `REVOPS_GTM_SCALING`, etc.).\n- Filters for accounts showing active buying-intent triggers (`intentTriggers.length > 0`).\n- Appends qualified ABM accounts to **Google Sheets** and posts a formatted alert to **Slack**.",
+        "content": "## What this workflow does\nEnriches a target account list by detecting each company's live public ATS (Greenhouse, Ashby, Lever, SmartRecruiters, Workable) via the **zero-API-key RilaFish ATS Checker API** (`https://mcp.rilafish.dev/api/ats-check`).\n\n- Extracts open role counts, department split, Eng-to-GTM ratio, detected tech stack, USD salary bands, remote share %, and buying-intent triggers (`AI_INFRA_BUILD`, `ENTERPRISE_UPMARKET_EXPANSION`, `SECURITY_COMPLIANCE_PUSH`, `REVOPS_GTM_SCALING`, etc.).\n- Filters for accounts showing active buying-intent triggers (`intentTriggers.length > 0`).\n- Appends qualified ABM accounts to **Google Sheets** and posts a formatted alert to **Slack**.",
         "height": 260,
         "width": 440,
         "color": 5
@@ -19,7 +19,7 @@
     },
     {
       "parameters": {
-        "content": "## Setup in 3 steps\n1. **Apify API Header Auth**: Create a *Header Auth* credential in n8n with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN` (get a free $5/mo token at apify.com).\n2. **Configure Target Companies**: Open the **Configure Target Companies** node and replace the example domains with your ABM target list (or connect a Google Sheets / CRM reader upstream).\n3. **Connect Google Sheets & Slack**: Select your Google Sheets OAuth2 credential + replace `YOUR_GOOGLE_SHEET_ID`, and select your Slack credential + replace `YOUR_SLACK_CHANNEL_ID`.",
+        "content": "## Setup in 3 steps\n1. **Zero API Key Needed for ATS Lookup**: The HTTP Request node calls `https://mcp.rilafish.dev/api/ats-check?company={{ $json.domain }}` with zero authentication — click **Test workflow** immediately to inspect live signals.\n2. **Configure Target Companies**: Open **Configure Target Companies** and replace the example domains with your ABM target list (or wire a Google Sheets / CRM reader upstream).\n3. **Connect Google Sheets & Slack**: Attach your Google Sheets OAuth2 credential + replace `YOUR_GOOGLE_SHEET_ID`, and attach your Slack OAuth2 credential + replace `YOUR_SLACK_CHANNEL_ID`.",
         "height": 260,
         "width": 440,
         "color": 4
@@ -35,7 +35,7 @@
     },
     {
       "parameters": {
-        "content": "## Customization & Scaling Tips\n- **Trigger cadence**: Runs weekly on Monday 08:00 by default; click **Test workflow** for immediate manual runs.\n- **Zero-auth quick preview**: Test any single domain live before batch runs at https://rilafish.dev/tools/ats-checker/\n- **Filter tuning**: Edit **Has Buying-Intent Signals?** to require specific triggers (e.g. `SECURITY_COMPLIANCE_PUSH`) or minimum `totalOpenRoles`.\n- **No hardcoded secrets**: All credentials use native n8n credential stubs.",
+        "content": "## Customization & Scaling Tips\n- **Interactive Web Preview**: Inspect any single company live in your browser at https://rilafish.dev/tools/ats-checker/\n- **Rate limit friendly**: The free public API allows up to 12 checks/min per IP; keep small batches or add a short **Wait** node (5s) for larger lists.\n- **Filter tuning**: Edit **Has Buying-Intent Signals?** to require specific triggers (e.g. `SECURITY_COMPLIANCE_PUSH`) or minimum `totalOpenRoles`.\n- **No hardcoded secrets**: All Slack/Sheets credentials use native n8n credential stubs.",
         "height": 260,
         "width": 440,
         "color": 6
@@ -65,7 +65,7 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -220,
+        -240,
         240
       ]
     },
@@ -76,7 +76,7 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -220,
+        -240,
         420
       ]
     },
@@ -85,22 +85,10 @@
         "assignments": {
           "assignments": [
             {
-              "id": "cfg-companies",
-              "name": "companies",
+              "id": "cfg-domains",
+              "name": "domains",
               "value": "={{ [\"stripe.com\", \"openai.com\", \"figma.com\", \"linear.app\", \"anthropic.com\"] }}",
               "type": "array"
-            },
-            {
-              "id": "cfg-max-jobs",
-              "name": "maxJobsPerCompany",
-              "value": 50,
-              "type": "number"
-            },
-            {
-              "id": "cfg-only-new",
-              "name": "onlyNew",
-              "value": false,
-              "type": "boolean"
             }
           ]
         },
@@ -111,50 +99,66 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        40,
+        0,
         320
       ]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api.apify.com/v2/acts/rilafish~ats-hiring-intent-enricher-mcp/run-sync-get-dataset-items",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth",
+        "fieldToSplitOut": "domains",
+        "options": {
+          "destinationFieldName": "domain"
+        }
+      },
+      "id": "abm-split-domains",
+      "name": "Split Target Domains",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        220,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://mcp.rilafish.dev/api/ats-check",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "company",
+              "value": "={{ $json.domain }}"
+            }
+          ]
+        },
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
-            {
-              "name": "Content-Type",
-              "value": "application/json"
-            },
             {
               "name": "Accept",
               "value": "application/json"
             }
           ]
         },
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ companies: $json.companies, maxJobsPerCompany: $json.maxJobsPerCompany, onlyNew: $json.onlyNew }) }}",
         "options": {
-          "timeout": 180000
+          "timeout": 20000,
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
         }
       },
-      "id": "abm-apify-http",
-      "name": "Enrich ATS & Hiring Intent (Apify)",
+      "id": "abm-ats-http",
+      "name": "Fetch Live ATS & Hiring Signals",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        300,
+        460,
         320
       ],
-      "credentials": {
-        "httpHeaderAuth": {
-          "id": "YOUR_APIFY_HEADER_AUTH_CREDENTIAL_ID",
-          "name": "Apify Bearer Token (Header Auth)"
-        }
-      }
+      "onError": "continueRegularOutput"
     },
     {
       "parameters": {
@@ -184,7 +188,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        560,
+        700,
         320
       ]
     },
@@ -195,7 +199,7 @@
             {
               "id": "out-company",
               "name": "company",
-              "value": "={{ $json.companyInput || $json.matchedSlug || $json.companyName || 'Unknown' }}",
+              "value": "={{ $json.companyInput || $json.matchedSlug || 'Unknown' }}",
               "type": "string"
             },
             {
@@ -229,6 +233,12 @@
               "type": "string"
             },
             {
+              "id": "out-salary",
+              "name": "salaryRangeUsd",
+              "value": "={{ $json.salaryRangeUsd && $json.salaryRangeUsd.min ? `$${$json.salaryRangeUsd.min.toLocaleString()} - $${$json.salaryRangeUsd.max.toLocaleString()}` : '' }}",
+              "type": "string"
+            },
+            {
               "id": "out-remote",
               "name": "remoteSharePct",
               "value": "={{ Number($json.remoteSharePct || 0) }}",
@@ -255,7 +265,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        820,
+        940,
         240
       ]
     },
@@ -283,7 +293,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1080,
+        1200,
         160
       ],
       "credentials": {
@@ -301,7 +311,7 @@
           "value": "YOUR_SLACK_CHANNEL_ID",
           "mode": "id"
         },
-        "text": "={{ `:dart: *High-Intent ABM Hiring Signal: ${$json.company}*\\n*ATS:* ${$json.atsProvider} | *Open Roles:* ${$json.totalOpenRoles} | *Remote:* ${$json.remoteSharePct}%\\n*Intent Triggers:* ${$json.intentTriggers}\\n*Detected Tech Stack:* ${$json.techStack || 'None listed'}\\n*Career Board:* ${$json.boardUrl}` }}",
+        "text": "={{ `:dart: *High-Intent ABM Hiring Signal: ${$json.company}*\\n*ATS:* ${$json.atsProvider} | *Open Roles:* ${$json.totalOpenRoles} | *Remote:* ${$json.remoteSharePct}%\\n*Intent Triggers:* ${$json.intentTriggers}\\n*Detected Tech Stack:* ${$json.techStack || 'None listed'}\\n*Salary Band:* ${$json.salaryRangeUsd || 'Not disclosed'}\\n*Career Board:* ${$json.boardUrl}` }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
@@ -311,7 +321,7 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1080,
+        1200,
         340
       ],
       "credentials": {
@@ -349,14 +359,25 @@
       "main": [
         [
           {
-            "node": "Enrich ATS & Hiring Intent (Apify)",
+            "node": "Split Target Domains",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Enrich ATS & Hiring Intent (Apify)": {
+    "Split Target Domains": {
+      "main": [
+        [
+          {
+            "node": "Fetch Live ATS & Hiring Signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Live ATS & Hiring Signals": {
       "main": [
         [
           {
@@ -400,7 +421,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "abm-ats-hiring-intent-v1",
+  "versionId": "abm-ats-hiring-intent-v2",
   "meta": {
     "templateCredsSetupCompleted": false
   },
@@ -415,7 +436,7 @@
       "name": "RevOps"
     },
     {
-      "name": "Apify"
+      "name": "Hiring"
     }
   ]
 }
