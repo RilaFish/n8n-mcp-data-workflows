@@ -1,6 +1,6 @@
-# n8n Official Creator Hub Submission Guide (v2 — Production Multi-Branch AI Suite)
+# n8n Official Creator Hub Submission Guide (v3 — Production Multi-Branch AI Suite, Template 13868 Standards)
 
-This folder contains **3 production-grade, multi-branch AI intelligence workflow templates** engineered to exceed [n8n Template Submission Guidelines](https://docs.n8n.io/contribute/create-templates/submission-guidelines/) (23–26 functional nodes + 6 architectural zone sticky notes per workflow).
+This folder contains **3 production-grade, multi-branch AI intelligence workflow templates** engineered to exceed [n8n Template Submission Guidelines](https://docs.n8n.io/contribute/create-templates/submission-guidelines/) and match official n8n Template `13868` sticky-note geometry & Title Case node-naming standards (25–26 functional nodes + 1 yellow `480px` Overview sticky + 10 `color: 7` group stickies per workflow, zero overlaps, `16px` grid-snapped).
 
 Every template includes:
 - **Multi-trigger support** (Schedule + Manual, plus on-demand Webhook on Template #1).
@@ -49,8 +49,8 @@ This production ABM workflow turns live public job boards into scored, deduplica
 
 ## Set up steps
 
-1. **Create the Google Sheet**: Create one spreadsheet with 5 tabs (`Target_Accounts`, `Alert_History`, `Warm_Accounts`, `Monitor_Log`, `Error_Log`) using the header columns listed in Zone 1's sticky note.
-2. **Configure workflow settings**: Open **Workflow Configuration** and replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_HOT_ALERTS_CHANNEL_ID`, and `YOUR_DIGEST_CHANNEL_ID`. Tune `hotScoreThreshold` (default `70`), `cooldownDays` (default `14`), and `icpTechKeywords`.
+1. **Create the Google Sheet**: Create one spreadsheet with 5 tabs (`Target_Accounts`, `Alert_History`, `Warm_Accounts`, `Monitor_Log`, `Error_Log`) using the header columns listed in the Overview sticky note.
+2. **Configure workflow settings**: Open **Set Workflow Configuration** and replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_HOT_ALERTS_CHANNEL_ID`, and `YOUR_DIGEST_CHANNEL_ID`. Tune `hotScoreThreshold` (default `70`), `cooldownDays` (default `14`), and `icpTechKeywords`.
 3. **Connect credentials**: Attach your Google Sheets OAuth2, Slack OAuth2, OpenAI API, and Gmail OAuth2 credentials (no API key is required for the RilaFish ATS lookup step).
 4. **Test & activate**: Click **Test workflow** (if `Target_Accounts` is empty, it automatically tests against `stripe.com`, `openai.com`, and `linear.app`), review the generated Gmail draft and Slack digest, then toggle **Active**.
 
@@ -98,7 +98,7 @@ Automates end-to-end SEC EDGAR Form D deal sourcing for VC teams and B2B enterpr
 
 1. **Create Apify Header Auth credential**: Header Name `Authorization`, Value `Bearer YOUR_APIFY_TOKEN` (Apify's $5/month free tier covers ~1,250 Form D filings/month).
 2. **Create the Google Sheet**: Add tabs `Processed_Filings`, `Watchlist_Filings`, and `Error_Log`.
-3. **Edit Deal-Flow Configuration**: Replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_DEAL_ROOM_CHANNEL_ID`, `YOUR_DIGEST_CHANNEL_ID`, and `dealOwnerEmail`.
+3. **Edit Deal-Flow Configuration**: Open **Set Deal Flow Configuration** and replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_DEAL_ROOM_CHANNEL_ID`, `YOUR_DIGEST_CHANNEL_ID`, and `dealOwnerEmail`.
 4. **Connect credentials & test**: Connect Google Sheets, Slack, OpenAI, and Gmail credentials, run a manual test, then activate.
 
 ## Requirements
@@ -145,7 +145,7 @@ Automates weekly competitive IP and prior-art intelligence for R&D, product, and
 
 1. **Create Apify Header Auth credential**: Header Name `Authorization`, Value `Bearer YOUR_APIFY_TOKEN` (Apify's $5/month free tier covers ~1,000 patents/month).
 2. **Create Google Sheet & Notion Database**: Set up tabs `Competitor_Watchlist`, `Seen_Patents`, and `Error_Log`, plus a Notion database shared with your n8n integration.
-3. **Edit IP Watchlist Configuration**: Replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_NOTION_DATABASE_ID`, `YOUR_LEGAL_ALERTS_CHANNEL_ID`, and `YOUR_IP_DIGEST_CHANNEL_ID`, and customize `coreTechKeywords`.
+3. **Edit IP Watchlist Configuration**: Open **Set IP Watchlist Configuration**, replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_NOTION_DATABASE_ID`, `YOUR_LEGAL_ALERTS_CHANNEL_ID`, and `YOUR_IP_DIGEST_CHANNEL_ID`, and customize `coreTechKeywords`.
 4. **Connect credentials & test**: Connect Google Sheets, Notion, Slack, and OpenAI credentials, click **Test workflow**, then toggle **Active**.
 
 ## Requirements

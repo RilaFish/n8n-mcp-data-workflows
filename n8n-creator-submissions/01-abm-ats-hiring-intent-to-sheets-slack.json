@@ -3,99 +3,178 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Zone 1 — Overview, Triggers & Setup\n**AI ABM Hiring-Intent Engine** turns public career boards (Greenhouse, Ashby, Lever, SmartRecruiters, Workable) into scored, deduplicated sales intelligence with AI-drafted outreach.\n\n### Quick Setup (4 steps)\n1. Create a Google Sheet with 5 tabs: `Target_Accounts` (cols: `domain, companyName, ownerEmail, icpTier`), `Alert_History` (`domain, lastAlertedAt, lastScore, tier, atsProvider, triggers`), `Warm_Accounts`, `Monitor_Log`, `Error_Log`.\n2. Open **Workflow Configuration** and replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_HOT_ALERTS_CHANNEL_ID`, and `YOUR_DIGEST_CHANNEL_ID`.\n3. Connect your **Google Sheets**, **Slack**, **OpenAI**, and **Gmail** credentials in n8n.\n4. **Zero API key needed for ATS lookup!** Live single-company preview: https://rilafish.dev/tools/ats-checker/",
-        "height": 340,
-        "width": 520,
-        "color": 5
+        "content": "## AI ABM Hiring-Intent Engine: Multi-ATS Signal Scoring, Dedupe, Tiered Routing & Outreach\n\n### How it works\n\n1. Triggers twice weekly, manually, or via webhook and loads global thresholds.\n2. Reads Target_Accounts and Alert_History from Google Sheets and skips accounts inside the 14-day cooldown window.\n3. Loops one domain at a time with a 5-second pause and fetches live Greenhouse, Ashby, Lever, SmartRecruiters, and Workable signals.\n4. Computes a weighted 0-100 ICP hiring-intent score and routes each account into HOT, WARM, or MONITOR tiers.\n5. Generates a structured AI sales playbook, Gmail draft, and Slack alert for HOT accounts, then sends an executive run digest.\n\n### Setup steps\n\n- [ ] Create a Google Sheet with tabs Target_Accounts, Alert_History, Warm_Accounts, Monitor_Log, and Error_Log.\n- [ ] Open Set Workflow Configuration and replace YOUR_GOOGLE_SHEET_ID, YOUR_HOT_ALERTS_CHANNEL_ID, and YOUR_DIGEST_CHANNEL_ID.\n- [ ] Connect Google Sheets, Slack, OpenAI, and Gmail credentials (no API key is required for the live ATS endpoint).\n- [ ] Preview any company in your browser at https://rilafish.dev/tools/ats-checker/ and click Test workflow to verify.\n\n### Customization\n\nAdjust hotScoreThreshold, warmScoreThreshold, cooldownDays, scoreJumpOverride, and icpTechKeywords inside Set Workflow Configuration.",
+        "width": 480,
+        "height": 896
       },
-      "id": "abm-note-overview",
-      "name": "Sticky Note - Overview & Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -60,
-        -280
-      ]
+        -608,
+        -16
+      ],
+      "id": "6d9c233d-771d-415c-9287-789c260a8c90",
+      "name": "Sticky Note"
     },
     {
       "parameters": {
-        "content": "## Zone 2 — Target Ingestion & 14-Day Cooldown\nReads `Target_Accounts` and historical `Alert_History` in parallel, merges both tables, normalizes domains, and skips accounts alerted within `cooldownDays` (default 14d) unless triggered on-demand via the Webhook.\n\nPrior scores are preserved on every item so the scorer can detect sudden hiring surges (`scoreDelta >= 20`).",
-        "height": 220,
-        "width": 760,
-        "color": 4
-      },
-      "id": "abm-note-ingestion",
-      "name": "Sticky Note - Ingestion & Deduplication",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        520,
-        -120
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## Zone 3 — Rate-Limited Enrichment & Error Recovery\nProcesses 1 account per iteration (`splitInBatches` v3 loop output `1`) with a 5-second rate-limit guard (`<= 12 req/min` on `mcp.rilafish.dev/api/ats-check`).\n\n`Fetch Live ATS & Hiring Signals` uses `retryOnFail` + `continueErrorOutput`: failed or 404 lookups log to `Error_Log` and loop cleanly without halting the batch.",
-        "height": 200,
-        "width": 840,
-        "color": 3
-      },
-      "id": "abm-note-enrichment",
-      "name": "Sticky Note - Rate-Limited Enrichment",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        1340,
-        560
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## Zone 4 — Weighted 0-100 Scoring & 3-Way Switch\nScores every account deterministically across open roles velocity, buying-intent triggers, ICP tech-stack overlap, Eng/GTM ratio, USD salary disclosures, remote share, and score surge vs. prior run.\n\n- **HOT** (`>= 70` or `+20` surge) -> AI Strategist + Gmail Draft + Instant Slack + History Upsert\n- **WARM** (`40–69`) -> Warm Nurture Queue + Slack Signal\n- **MONITOR** (`< 40`) -> Monitor Coverage Log",
-        "height": 220,
-        "width": 520,
-        "color": 6
-      },
-      "id": "abm-note-scoring",
-      "name": "Sticky Note - Scoring & Tiered Routing",
-      "type": "n8n-nodes-base.stickyNote",
-      "typeVersion": 1,
-      "position": [
-        2160,
-        40
-      ]
-    },
-    {
-      "parameters": {
-        "content": "## Zone 5 — AI Account Strategist & Multi-Channel Delivery\nFor **HOT** accounts only (saving LLM tokens), `AI Account Strategist` calls `gpt-4o-mini` with a strict JSON **Structured Output Parser** to produce a buying hypothesis, target persona, discovery questions, and tailored outreach email.\n\nAutomatically saves a ready-to-review **Gmail Draft**, alerts **Slack**, and upserts `Alert_History` so the 14-day cooldown activates.",
-        "height": 200,
-        "width": 1080,
+        "content": "## Trigger and configure workflow\n\nStarts scheduled, manual, or webhook runs and sets global thresholds.",
+        "width": 416,
+        "height": 624,
         "color": 7
       },
-      "id": "abm-note-ai",
-      "name": "Sticky Note - AI Outreach & Delivery",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2740,
-        -340
-      ]
+        -48,
+        192
+      ],
+      "id": "b26838fd-5558-4946-8697-92948f54e065",
+      "name": "Sticky Note1"
     },
     {
       "parameters": {
-        "content": "## Zone 6 — Executive Run Telemetry Digest\nFires once when `Batch Loop` completes (`done` output `0`), compiling total processed, HOT/WARM/MONITOR breakdown, and error counts into a single Slack leadership summary.",
-        "height": 180,
-        "width": 620,
-        "color": 2
+        "content": "## Load and deduplicate accounts\n\nReads target accounts and alert history, then enforces cooldown rules.",
+        "width": 640,
+        "height": 448,
+        "color": 7
       },
-      "id": "abm-note-digest",
-      "name": "Sticky Note - Executive Run Digest",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1580,
-        -190
-      ]
+        416,
+        272
+      ],
+      "id": "378138a3-75ce-47d7-a5bd-a7863895a346",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Fetch live ATS hiring signals\n\nLoops one account per step with rate limiting and calls the ATS API.",
+        "width": 640,
+        "height": 272,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        368
+      ],
+      "id": "4bee16cc-c371-40cf-b1b4-0645a0972b29",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "content": "## Send executive run digest\n\nPosts completed batch telemetry to Slack.",
+        "width": 416,
+        "height": 272,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        0
+      ],
+      "id": "f5bd2208-4230-438c-bfb3-b257c357612c",
+      "name": "Sticky Note4"
+    },
+    {
+      "parameters": {
+        "content": "## Handle failed ATS lookups\n\nCaptures API errors and logs failed domains to Error_Log without halting.",
+        "width": 416,
+        "height": 304,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1328,
+        720
+      ],
+      "id": "a5e51791-10d2-4519-b222-0f43bb04a426",
+      "name": "Sticky Note5"
+    },
+    {
+      "parameters": {
+        "content": "## Score and route intent tiers\n\nCalculates a weighted 0-100 ICP score and routes into three tiers.",
+        "width": 416,
+        "height": 336,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1792,
+        352
+      ],
+      "id": "3b4e9c91-84a6-4fea-922e-65d27093b7b7",
+      "name": "Sticky Note6"
+    },
+    {
+      "parameters": {
+        "content": "## Generate AI outreach playbook\n\nDrafts a structured HOT playbook with OpenAI.",
+        "width": 368,
+        "height": 512,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2256,
+        -16
+      ],
+      "id": "3c9f414b-308f-406b-a1fe-ef88210d8145",
+      "name": "Sticky Note7"
+    },
+    {
+      "parameters": {
+        "content": "## Deliver hot account outreach\n\nSaves a Gmail draft, alerts Slack, and updates Alert_History.",
+        "width": 640,
+        "height": 272,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2672,
+        0
+      ],
+      "id": "768cc819-cd11-4fe9-9fa0-4fe7ffac2b25",
+      "name": "Sticky Note8"
+    },
+    {
+      "parameters": {
+        "content": "## Queue warm nurture accounts\n\nLogs WARM accounts to Warm_Accounts and shares a Slack signal.",
+        "width": 416,
+        "height": 304,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2256,
+        528
+      ],
+      "id": "ff54aac2-4c07-4d6b-b72e-3638f76a1032",
+      "name": "Sticky Note9"
+    },
+    {
+      "parameters": {
+        "content": "## Log monitor coverage\n\nRecords lower-intent or unmatched accounts to Monitor_Log.",
+        "width": 320,
+        "height": 304,
+        "color": 7
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2256,
+        896
+      ],
+      "id": "39d5ad58-4442-4a89-8917-f6dcbfb92170",
+      "name": "Sticky Note10"
     },
     {
       "parameters": {
@@ -109,23 +188,23 @@
         }
       },
       "id": "abm-trigger-schedule",
-      "name": "Schedule Twice-Weekly (Mon & Thu 08:00)",
+      "name": "Trigger Twice Weekly Schedule",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
         0,
-        120
+        320
       ]
     },
     {
       "parameters": {},
       "id": "abm-trigger-manual",
-      "name": "Manual Test Trigger",
+      "name": "Trigger Manual Test Run",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
         0,
-        320
+        480
       ]
     },
     {
@@ -136,12 +215,12 @@
         "options": {}
       },
       "id": "abm-trigger-webhook",
-      "name": "On-Demand Account Webhook",
+      "name": "Receive On Demand Account Webhook",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
         0,
-        520
+        640
       ],
       "webhookId": "replace-with-generated-webhook-id"
     },
@@ -214,12 +293,12 @@
         "options": {}
       },
       "id": "abm-workflow-config",
-      "name": "Workflow Configuration",
+      "name": "Set Workflow Configuration",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        280,
-        320
+        224,
+        480
       ]
     },
     {
@@ -238,12 +317,12 @@
         "options": {}
       },
       "id": "abm-read-targets",
-      "name": "Read Target Accounts Sheet",
+      "name": "Read Target Accounts from Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        560,
-        180
+        464,
+        384
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -269,12 +348,12 @@
         "options": {}
       },
       "id": "abm-read-history",
-      "name": "Read Alert History Sheet",
+      "name": "Read Alert History from Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        560,
-        460
+        464,
+        560
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -290,25 +369,25 @@
         "options": {}
       },
       "id": "abm-merge-inputs",
-      "name": "Merge Targets & Alert History",
+      "name": "Merge Targets and Alert History",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3,
       "position": [
-        840,
-        320
+        688,
+        480
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Normalize domains, attach prior alert metadata, and enforce cooldown window.\nconst cfg = $('Workflow Configuration').first().json;\nconst cooldownDays = Number(cfg.cooldownDays ?? 14);\nconst cooldownMs = cooldownDays * 86400 * 1000;\nconst forceBypass = Boolean(cfg.forceBypassCooldown);\nconst nowMs = Date.now();\n\nconst cleanDomain = (raw) =>\n  String(raw || '')\n    .trim()\n    .toLowerCase()\n    .replace(/^https?:\\/\\//, '')\n    .replace(/^www\\./, '')\n    .split('/')[0]\n    .trim();\n\nconst historyMap = new Map();\nconst targets = [];\n\n// Separate Alert_History rows from Target_Accounts rows\nfor (const item of items) {\n  const row = item.json || {};\n  const domain = cleanDomain(row.domain);\n  if (!domain) continue;\n\n  if (row.lastAlertedAt !== undefined || row.lastScore !== undefined) {\n    historyMap.set(domain, {\n      lastAlertedAt: row.lastAlertedAt || null,\n      priorScore: Number(row.lastScore || 0),\n      priorTier: row.tier || '',\n    });\n  } else {\n    targets.push({\n      domain,\n      companyName: String(row.companyName || domain).trim(),\n      ownerEmail: String(row.ownerEmail || 'sales-team@example.com').trim(),\n      icpTier: String(row.icpTier || 'Tier 1').trim(),\n    });\n  }\n}\n\n// Support single-account on-demand Webhook trigger\nconst webhookDomain = cleanDomain(cfg.webhookDomain);\nif (webhookDomain) {\n  targets.length = 0;\n  targets.push({\n    domain: webhookDomain,\n    companyName: webhookDomain,\n    ownerEmail: 'sales-team@example.com',\n    icpTier: 'Webhook On-Demand',\n  });\n}\n\n// Fallback sample accounts when Target_Accounts sheet is empty during first test run\nif (targets.length === 0) {\n  for (const sample of ['stripe.com', 'openai.com', 'linear.app']) {\n    targets.push({\n      domain: sample,\n      companyName: sample,\n      ownerEmail: 'sales-team@example.com',\n      icpTier: 'Sample',\n    });\n  }\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const t of targets) {\n  if (seen.has(t.domain)) continue;\n  seen.add(t.domain);\n\n  const hist = historyMap.get(t.domain) || { lastAlertedAt: null, priorScore: 0, priorTier: '' };\n  const lastMs = hist.lastAlertedAt ? Date.parse(hist.lastAlertedAt) : NaN;\n  const inCooldown = Number.isFinite(lastMs) && (nowMs - lastMs) < cooldownMs;\n\n  // Skip accounts inside cooldown unless forced by Webhook (or keep for surge re-check)\n  if (inCooldown && !forceBypass) {\n    continue;\n  }\n\n  output.push({\n    json: {\n      ...t,\n      priorScore: hist.priorScore,\n      priorTier: hist.priorTier,\n      lastAlertedAt: hist.lastAlertedAt,\n      inCooldown,\n      forceBypass,\n    },\n  });\n}\n\nreturn output;"
+        "jsCode": "// Normalize domains, attach prior alert metadata, and enforce cooldown window.\nconst cfg = $('Set Workflow Configuration').first().json;\nconst cooldownDays = Number(cfg.cooldownDays ?? 14);\nconst cooldownMs = cooldownDays * 86400 * 1000;\nconst forceBypass = Boolean(cfg.forceBypassCooldown);\nconst nowMs = Date.now();\n\nconst cleanDomain = (raw) =>\n  String(raw || '')\n    .trim()\n    .toLowerCase()\n    .replace(/^https?:\\/\\//, '')\n    .replace(/^www\\./, '')\n    .split('/')[0]\n    .trim();\n\nconst historyMap = new Map();\nconst targets = [];\n\n// Separate Alert_History rows from Target_Accounts rows\nfor (const item of items) {\n  const row = item.json || {};\n  const domain = cleanDomain(row.domain);\n  if (!domain) continue;\n\n  if (row.lastAlertedAt !== undefined || row.lastScore !== undefined) {\n    historyMap.set(domain, {\n      lastAlertedAt: row.lastAlertedAt || null,\n      priorScore: Number(row.lastScore || 0),\n      priorTier: row.tier || '',\n    });\n  } else {\n    targets.push({\n      domain,\n      companyName: String(row.companyName || domain).trim(),\n      ownerEmail: String(row.ownerEmail || 'sales-team@example.com').trim(),\n      icpTier: String(row.icpTier || 'Tier 1').trim(),\n    });\n  }\n}\n\n// Support single-account on-demand Webhook trigger\nconst webhookDomain = cleanDomain(cfg.webhookDomain);\nif (webhookDomain) {\n  targets.length = 0;\n  targets.push({\n    domain: webhookDomain,\n    companyName: webhookDomain,\n    ownerEmail: 'sales-team@example.com',\n    icpTier: 'Webhook On-Demand',\n  });\n}\n\n// Fallback sample accounts when Target_Accounts sheet is empty during first test run\nif (targets.length === 0) {\n  for (const sample of ['stripe.com', 'openai.com', 'linear.app']) {\n    targets.push({\n      domain: sample,\n      companyName: sample,\n      ownerEmail: 'sales-team@example.com',\n      icpTier: 'Sample',\n    });\n  }\n}\n\nconst seen = new Set();\nconst output = [];\nfor (const t of targets) {\n  if (seen.has(t.domain)) continue;\n  seen.add(t.domain);\n\n  const hist = historyMap.get(t.domain) || { lastAlertedAt: null, priorScore: 0, priorTier: '' };\n  const lastMs = hist.lastAlertedAt ? Date.parse(hist.lastAlertedAt) : NaN;\n  const inCooldown = Number.isFinite(lastMs) && (nowMs - lastMs) < cooldownMs;\n\n  // Skip accounts inside cooldown unless forced by Webhook (or keep for surge re-check)\n  if (inCooldown && !forceBypass) {\n    continue;\n  }\n\n  output.push({\n    json: {\n      ...t,\n      priorScore: hist.priorScore,\n      priorTier: hist.priorTier,\n      lastAlertedAt: hist.lastAlertedAt,\n      inCooldown,\n      forceBypass,\n    },\n  });\n}\n\nreturn output;"
       },
       "id": "abm-dedupe-cooldown",
-      "name": "Deduplicate & Apply 14-Day Cooldown",
+      "name": "Filter Accounts by Cooldown",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
-        320
+        912,
+        480
       ]
     },
     {
@@ -317,12 +396,12 @@
         "options": {}
       },
       "id": "abm-batch-loop",
-      "name": "Batch Loop (1 Account / Step)",
+      "name": "Loop Over Target Accounts",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
       "position": [
-        1380,
-        320
+        1152,
+        480
       ]
     },
     {
@@ -331,12 +410,12 @@
         "unit": "seconds"
       },
       "id": "abm-rate-wait",
-      "name": "Rate-Limit Guard (5s Wait)",
+      "name": "Wait 5 Seconds Between Requests",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1660,
-        340
+        1376,
+        480
       ],
       "webhookId": "replace-with-generated-wait-id"
     },
@@ -363,12 +442,12 @@
         }
       },
       "id": "abm-fetch-ats",
-      "name": "Fetch Live ATS & Hiring Signals (RilaFish)",
+      "name": "Fetch Live ATS Hiring Signals",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1920,
-        340
+        1600,
+        480
       ],
       "retryOnFail": true,
       "maxTries": 2,
@@ -382,7 +461,7 @@
             {
               "id": "err-domain",
               "name": "domain",
-              "value": "={{ $('Batch Loop (1 Account / Step)').item.json.domain || 'unknown' }}",
+              "value": "={{ $('Loop Over Target Accounts').item.json.domain || 'unknown' }}",
               "type": "string"
             },
             {
@@ -408,12 +487,12 @@
         "options": {}
       },
       "id": "abm-format-error",
-      "name": "Format Lookup Error",
+      "name": "Format ATS Lookup Error",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        2200,
-        740
+        1376,
+        848
       ]
     },
     {
@@ -421,7 +500,7 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "={{ $('Workflow Configuration').first().json.googleSheetId }}",
+          "value": "={{ $('Set Workflow Configuration').first().json.googleSheetId }}",
           "mode": "id"
         },
         "sheetName": {
@@ -436,12 +515,12 @@
         "options": {}
       },
       "id": "abm-log-error",
-      "name": "Log Failed Lookup to Error Sheet",
+      "name": "Log Failed Lookup to Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2480,
-        740
+        1600,
+        848
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -452,15 +531,15 @@
     },
     {
       "parameters": {
-        "jsCode": "// Deterministic 0-100 ICP hiring-intent scorer with surge override detection.\nconst cfg = $('Workflow Configuration').first().json;\nconst ctx = $('Batch Loop (1 Account / Step)').item.json;\nconst hotThreshold = Number(cfg.hotScoreThreshold ?? 70);\nconst warmThreshold = Number(cfg.warmScoreThreshold ?? 40);\nconst jumpOverride = Number(cfg.scoreJumpOverride ?? 20);\nconst icpTechSet = new Set(\n  (Array.isArray(cfg.icpTechKeywords) ? cfg.icpTechKeywords : []).map((t) => String(t).toLowerCase())\n);\n\nreturn items.map((item) => {\n  const ats = item.json || {};\n  const openRoles = Number(ats.totalOpenRoles || 0);\n  const triggers = Array.isArray(ats.intentTriggers) ? ats.intentTriggers : [];\n  const techStack = Array.isArray(ats.techStack) ? ats.techStack : [];\n  const matchedIcpTech = techStack.filter((t) => icpTechSet.has(String(t).toLowerCase()));\n  const hasSalary = Boolean(ats.salaryRangeUsd && ats.salaryRangeUsd.min);\n  const remotePct = Number(ats.remoteSharePct || 0);\n  const engToGtm = typeof ats.engToGtmRatio === 'number' ? ats.engToGtmRatio : null;\n\n  let score = 0;\n  const reasons = [];\n\n  // 1. Live ATS presence (10 pts)\n  if (ats.atsProvider) {\n    score += 10;\n    reasons.push(`ATS:${ats.atsProvider}`);\n  }\n  // 2. Open roles velocity (up to 25 pts)\n  const rolePts = openRoles >= 50 ? 25 : openRoles >= 20 ? 18 : openRoles >= 5 ? 10 : openRoles > 0 ? 4 : 0;\n  score += rolePts;\n  if (rolePts > 0) reasons.push(`Roles:${openRoles}(+${rolePts})`);\n\n  // 3. Buying-intent triggers (up to 35 pts)\n  const triggerPts = Math.min(35, triggers.length * 12);\n  score += triggerPts;\n  if (triggerPts > 0) reasons.push(`Triggers:${triggers.length}(+${triggerPts})`);\n\n  // 4. ICP tech-stack overlap (up to 15 pts)\n  const techPts = Math.min(15, matchedIcpTech.length * 5);\n  score += techPts;\n  if (techPts > 0) reasons.push(`ICPTech:${matchedIcpTech.join('/')}(+${techPts})`);\n\n  // 5. Salary disclosure & balanced Eng/GTM expansion (up to 15 pts)\n  if (hasSalary) {\n    score += 8;\n    reasons.push('SalaryDisclosed(+8)');\n  }\n  if (engToGtm !== null && engToGtm >= 0.5 && engToGtm <= 6) {\n    score += 7;\n    reasons.push(`BalancedEngGtm:${engToGtm}x(+7)`);\n  }\n\n  score = Math.min(100, Math.round(score));\n  const priorScore = Number(ctx.priorScore || 0);\n  const scoreDelta = priorScore > 0 ? score - priorScore : score;\n  const isSurge = priorScore > 0 && scoreDelta >= jumpOverride;\n\n  let tier = 'MONITOR';\n  if (score >= hotThreshold || isSurge) tier = 'HOT';\n  else if (score >= warmThreshold) tier = 'WARM';\n\n  const sampleRolesText = (Array.isArray(ats.sampleRoles) ? ats.sampleRoles : [])\n    .slice(0, 5)\n    .map((r) => `${r.title} (${r.department || 'General'} - ${r.location || 'Remote'})`)\n    .join('; ');\n\n  return {\n    json: {\n      domain: ctx.domain,\n      companyName: ctx.companyName || ats.matchedSlug || ctx.domain,\n      ownerEmail: ctx.ownerEmail || 'sales-team@example.com',\n      icpTier: ctx.icpTier || 'Tier 1',\n      atsProvider: ats.atsProvider || 'none',\n      boardUrl: ats.boardUrl || '',\n      totalOpenRoles: openRoles,\n      engToGtmRatio: engToGtm ?? 'N/A',\n      remoteSharePct: remotePct,\n      salaryBand: hasSalary\n        ? `$${Number(ats.salaryRangeUsd.min).toLocaleString()} - $${Number(ats.salaryRangeUsd.max).toLocaleString()}`\n        : 'Not disclosed',\n      intentTriggers: triggers,\n      intentTriggersText: triggers.join(', '),\n      techStack,\n      techStackText: techStack.join(', '),\n      matchedIcpTechText: matchedIcpTech.join(', '),\n      sampleRolesText,\n      intentScore: score,\n      priorScore,\n      scoreDelta,\n      isSurge,\n      scoreBreakdown: reasons.join(' | '),\n      tier,\n      checkedAt: ats.checkedAt || new Date().toISOString(),\n    },\n  };\n});"
+        "jsCode": "// Deterministic 0-100 ICP hiring-intent scorer with surge override detection.\nconst cfg = $('Set Workflow Configuration').first().json;\nconst ctx = $('Loop Over Target Accounts').item.json;\nconst hotThreshold = Number(cfg.hotScoreThreshold ?? 70);\nconst warmThreshold = Number(cfg.warmScoreThreshold ?? 40);\nconst jumpOverride = Number(cfg.scoreJumpOverride ?? 20);\nconst icpTechSet = new Set(\n  (Array.isArray(cfg.icpTechKeywords) ? cfg.icpTechKeywords : []).map((t) => String(t).toLowerCase())\n);\n\nreturn items.map((item) => {\n  const ats = item.json || {};\n  const openRoles = Number(ats.totalOpenRoles || 0);\n  const triggers = Array.isArray(ats.intentTriggers) ? ats.intentTriggers : [];\n  const techStack = Array.isArray(ats.techStack) ? ats.techStack : [];\n  const matchedIcpTech = techStack.filter((t) => icpTechSet.has(String(t).toLowerCase()));\n  const hasSalary = Boolean(ats.salaryRangeUsd && ats.salaryRangeUsd.min);\n  const remotePct = Number(ats.remoteSharePct || 0);\n  const engToGtm = typeof ats.engToGtmRatio === 'number' ? ats.engToGtmRatio : null;\n\n  let score = 0;\n  const reasons = [];\n\n  // 1. Live ATS presence (10 pts)\n  if (ats.atsProvider) {\n    score += 10;\n    reasons.push(`ATS:${ats.atsProvider}`);\n  }\n  // 2. Open roles velocity (up to 25 pts)\n  const rolePts = openRoles >= 50 ? 25 : openRoles >= 20 ? 18 : openRoles >= 5 ? 10 : openRoles > 0 ? 4 : 0;\n  score += rolePts;\n  if (rolePts > 0) reasons.push(`Roles:${openRoles}(+${rolePts})`);\n\n  // 3. Buying-intent triggers (up to 35 pts)\n  const triggerPts = Math.min(35, triggers.length * 12);\n  score += triggerPts;\n  if (triggerPts > 0) reasons.push(`Triggers:${triggers.length}(+${triggerPts})`);\n\n  // 4. ICP tech-stack overlap (up to 15 pts)\n  const techPts = Math.min(15, matchedIcpTech.length * 5);\n  score += techPts;\n  if (techPts > 0) reasons.push(`ICPTech:${matchedIcpTech.join('/')}(+${techPts})`);\n\n  // 5. Salary disclosure & balanced Eng/GTM expansion (up to 15 pts)\n  if (hasSalary) {\n    score += 8;\n    reasons.push('SalaryDisclosed(+8)');\n  }\n  if (engToGtm !== null && engToGtm >= 0.5 && engToGtm <= 6) {\n    score += 7;\n    reasons.push(`BalancedEngGtm:${engToGtm}x(+7)`);\n  }\n\n  score = Math.min(100, Math.round(score));\n  const priorScore = Number(ctx.priorScore || 0);\n  const scoreDelta = priorScore > 0 ? score - priorScore : score;\n  const isSurge = priorScore > 0 && scoreDelta >= jumpOverride;\n\n  let tier = 'MONITOR';\n  if (score >= hotThreshold || isSurge) tier = 'HOT';\n  else if (score >= warmThreshold) tier = 'WARM';\n\n  const sampleRolesText = (Array.isArray(ats.sampleRoles) ? ats.sampleRoles : [])\n    .slice(0, 5)\n    .map((r) => `${r.title} (${r.department || 'General'} - ${r.location || 'Remote'})`)\n    .join('; ');\n\n  return {\n    json: {\n      domain: ctx.domain,\n      companyName: ctx.companyName || ats.matchedSlug || ctx.domain,\n      ownerEmail: ctx.ownerEmail || 'sales-team@example.com',\n      icpTier: ctx.icpTier || 'Tier 1',\n      atsProvider: ats.atsProvider || 'none',\n      boardUrl: ats.boardUrl || '',\n      totalOpenRoles: openRoles,\n      engToGtmRatio: engToGtm ?? 'N/A',\n      remoteSharePct: remotePct,\n      salaryBand: hasSalary\n        ? `$${Number(ats.salaryRangeUsd.min).toLocaleString()} - $${Number(ats.salaryRangeUsd.max).toLocaleString()}`\n        : 'Not disclosed',\n      intentTriggers: triggers,\n      intentTriggersText: triggers.join(', '),\n      techStack,\n      techStackText: techStack.join(', '),\n      matchedIcpTechText: matchedIcpTech.join(', '),\n      sampleRolesText,\n      intentScore: score,\n      priorScore,\n      scoreDelta,\n      isSurge,\n      scoreBreakdown: reasons.join(' | '),\n      tier,\n      checkedAt: ats.checkedAt || new Date().toISOString(),\n    },\n  };\n});"
       },
       "id": "abm-score-code",
-      "name": "Compute Weighted ICP Intent Score (0-100)",
+      "name": "Compute ICP Intent Score",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2200,
-        340
+        1840,
+        480
       ]
     },
     {
@@ -550,8 +629,8 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        2480,
-        340
+        2064,
+        480
       ]
     },
     {
@@ -568,12 +647,12 @@
         }
       },
       "id": "abm-ai-strategist",
-      "name": "AI Account Strategist (Draft Playbook)",
+      "name": "Draft Hot Account Playbook",
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.4,
       "position": [
-        2800,
-        120
+        2304,
+        112
       ]
     },
     {
@@ -589,12 +668,12 @@
         }
       },
       "id": "abm-openai-model",
-      "name": "OpenAI Chat Model (gpt-4o-mini)",
+      "name": "OpenAI GPT 4o Mini Model",
       "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
       "typeVersion": 1.2,
       "position": [
-        2760,
-        -100
+        2304,
+        336
       ],
       "credentials": {
         "openAiApi": {
@@ -609,23 +688,23 @@
         "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"executiveSummary\": { \"type\": \"string\", \"description\": \"2-sentence synthesis of what the hiring pattern signals\" },\n    \"buyingHypothesis\": { \"type\": \"string\", \"description\": \"Specific business initiative or pain point evidenced by open roles\" },\n    \"recommendedPersona\": { \"type\": \"string\", \"description\": \"Best executive/VP buyer persona to contact first\" },\n    \"emailSubject\": { \"type\": \"string\", \"description\": \"Concise, signal-anchored outbound subject line (<60 chars)\" },\n    \"emailBody\": { \"type\": \"string\", \"description\": \"Plain-text personalized outreach email (<120 words) citing real open roles\" },\n    \"discoveryQuestions\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" },\n      \"description\": \"3 sharp discovery questions tied to the hiring signals\"\n    }\n  },\n  \"required\": [\"executiveSummary\", \"buyingHypothesis\", \"recommendedPersona\", \"emailSubject\", \"emailBody\", \"discoveryQuestions\"]\n}"
       },
       "id": "abm-output-parser",
-      "name": "Structured Outreach Parser",
+      "name": "Parse Structured Outreach JSON",
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.2,
       "position": [
-        3040,
-        -100
+        2496,
+        336
       ]
     },
     {
       "parameters": {
         "resource": "draft",
         "operation": "create",
-        "subject": "={{ $json.output?.emailSubject || `[ABM Signal] ${$('Compute Weighted ICP Intent Score (0-100)').item.json.companyName}` }}",
+        "subject": "={{ $json.output?.emailSubject || `[ABM Signal] ${$('Compute ICP Intent Score').item.json.companyName}` }}",
         "emailType": "text",
-        "message": "={{ `${$json.output?.emailBody || ''}\n\n---\nAccount Brief (Internal):\n• Persona: ${$json.output?.recommendedPersona || 'VP Engineering / RevOps'}\n• Hypothesis: ${$json.output?.buyingHypothesis || ''}\n• Discovery Questions:\n${(Array.isArray($json.output?.discoveryQuestions) ? $json.output.discoveryQuestions : []).map((q, i) => `${i + 1}. ${q}`).join('\\n')}\n• Live ATS Board: ${$('Compute Weighted ICP Intent Score (0-100)').item.json.boardUrl}` }}",
+        "message": "={{ `${$json.output?.emailBody || ''}\n\n---\nAccount Brief (Internal):\n• Persona: ${$json.output?.recommendedPersona || 'VP Engineering / RevOps'}\n• Hypothesis: ${$json.output?.buyingHypothesis || ''}\n• Discovery Questions:\n${(Array.isArray($json.output?.discoveryQuestions) ? $json.output.discoveryQuestions : []).map((q, i) => `${i + 1}. ${q}`).join('\\n')}\n• Live ATS Board: ${$('Compute ICP Intent Score').item.json.boardUrl}` }}",
         "options": {
-          "sendTo": "={{ $('Compute Weighted ICP Intent Score (0-100)').item.json.ownerEmail || 'sales-team@example.com' }}"
+          "sendTo": "={{ $('Compute ICP Intent Score').item.json.ownerEmail || 'sales-team@example.com' }}"
         }
       },
       "id": "abm-gmail-draft",
@@ -633,8 +712,8 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        3100,
-        120
+        2720,
+        112
       ],
       "credentials": {
         "gmailOAuth2": {
@@ -648,21 +727,21 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "={{ $('Workflow Configuration').first().json.slackHotChannel }}",
+          "value": "={{ $('Set Workflow Configuration').first().json.slackHotChannel }}",
           "mode": "id"
         },
-        "text": "={{ `:fire: *HOT ABM Account (${$('Compute Weighted ICP Intent Score (0-100)').item.json.intentScore}/100 | Delta ${$('Compute Weighted ICP Intent Score (0-100)').item.json.scoreDelta >= 0 ? '+' : ''}${$('Compute Weighted ICP Intent Score (0-100)').item.json.scoreDelta}): ${$('Compute Weighted ICP Intent Score (0-100)').item.json.companyName}*\\n*ATS:* ${$('Compute Weighted ICP Intent Score (0-100)').item.json.atsProvider} | *Open Roles:* ${$('Compute Weighted ICP Intent Score (0-100)').item.json.totalOpenRoles} | *Salary:* ${$('Compute Weighted ICP Intent Score (0-100)').item.json.salaryBand}\\n*Triggers:* ${$('Compute Weighted ICP Intent Score (0-100)').item.json.intentTriggersText || 'None'}\\n*AI Hypothesis:* ${$('AI Account Strategist (Draft Playbook)').item.json.output?.buyingHypothesis || 'See Gmail draft'}\\n*Target Persona:* ${$('AI Account Strategist (Draft Playbook)').item.json.output?.recommendedPersona || 'Executive Buyer'} | *Gmail Draft Created* :white_check_mark:\\n*Board:* ${$('Compute Weighted ICP Intent Score (0-100)').item.json.boardUrl}` }}",
+        "text": "={{ `:fire: *HOT ABM Account (${$('Compute ICP Intent Score').item.json.intentScore}/100 | Delta ${$('Compute ICP Intent Score').item.json.scoreDelta >= 0 ? '+' : ''}${$('Compute ICP Intent Score').item.json.scoreDelta}): ${$('Compute ICP Intent Score').item.json.companyName}*\\n*ATS:* ${$('Compute ICP Intent Score').item.json.atsProvider} | *Open Roles:* ${$('Compute ICP Intent Score').item.json.totalOpenRoles} | *Salary:* ${$('Compute ICP Intent Score').item.json.salaryBand}\\n*Triggers:* ${$('Compute ICP Intent Score').item.json.intentTriggersText || 'None'}\\n*AI Hypothesis:* ${$('Draft Hot Account Playbook').item.json.output?.buyingHypothesis || 'See Gmail draft'}\\n*Target Persona:* ${$('Draft Hot Account Playbook').item.json.output?.recommendedPersona || 'Executive Buyer'} | *Gmail Draft Created* :white_check_mark:\\n*Board:* ${$('Compute ICP Intent Score').item.json.boardUrl}` }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
       },
       "id": "abm-slack-hot",
-      "name": "Send Instant Hot Account Slack Alert",
+      "name": "Post Hot Account Alert to Slack",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        3360,
-        120
+        2944,
+        112
       ],
       "credentials": {
         "slackOAuth2Api": {
@@ -676,7 +755,7 @@
         "operation": "appendOrUpdate",
         "documentId": {
           "__rl": true,
-          "value": "={{ $('Workflow Configuration').first().json.googleSheetId }}",
+          "value": "={{ $('Set Workflow Configuration').first().json.googleSheetId }}",
           "mode": "id"
         },
         "sheetName": {
@@ -687,14 +766,14 @@
         "columns": {
           "mappingMode": "defineBelow",
           "value": {
-            "domain": "={{ $('Compute Weighted ICP Intent Score (0-100)').item.json.domain }}",
-            "companyName": "={{ $('Compute Weighted ICP Intent Score (0-100)').item.json.companyName }}",
+            "domain": "={{ $('Compute ICP Intent Score').item.json.domain }}",
+            "companyName": "={{ $('Compute ICP Intent Score').item.json.companyName }}",
             "lastAlertedAt": "={{ $now.toISO() }}",
-            "lastScore": "={{ $('Compute Weighted ICP Intent Score (0-100)').item.json.intentScore }}",
+            "lastScore": "={{ $('Compute ICP Intent Score').item.json.intentScore }}",
             "tier": "HOT",
-            "atsProvider": "={{ $('Compute Weighted ICP Intent Score (0-100)').item.json.atsProvider }}",
-            "triggers": "={{ $('Compute Weighted ICP Intent Score (0-100)').item.json.intentTriggersText }}",
-            "recommendedPersona": "={{ $('AI Account Strategist (Draft Playbook)').item.json.output?.recommendedPersona || '' }}"
+            "atsProvider": "={{ $('Compute ICP Intent Score').item.json.atsProvider }}",
+            "triggers": "={{ $('Compute ICP Intent Score').item.json.intentTriggersText }}",
+            "recommendedPersona": "={{ $('Draft Hot Account Playbook').item.json.output?.recommendedPersona || '' }}"
           },
           "matchingColumns": [
             "domain"
@@ -703,12 +782,12 @@
         "options": {}
       },
       "id": "abm-upsert-history",
-      "name": "Upsert Hot Account to Alert History",
+      "name": "Upsert Alert History in Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        3620,
-        120
+        3168,
+        112
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -722,7 +801,7 @@
         "operation": "appendOrUpdate",
         "documentId": {
           "__rl": true,
-          "value": "={{ $('Workflow Configuration').first().json.googleSheetId }}",
+          "value": "={{ $('Set Workflow Configuration').first().json.googleSheetId }}",
           "mode": "id"
         },
         "sheetName": {
@@ -750,12 +829,12 @@
         "options": {}
       },
       "id": "abm-warm-sheet",
-      "name": "Append to Warm Nurture Queue",
+      "name": "Append Warm Account to Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2800,
-        440
+        2304,
+        656
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -769,21 +848,21 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "={{ $('Workflow Configuration').first().json.slackDigestChannel }}",
+          "value": "={{ $('Set Workflow Configuration').first().json.slackDigestChannel }}",
           "mode": "id"
         },
-        "text": "={{ `:large_yellow_circle: *WARM ABM Signal (${$('Compute Weighted ICP Intent Score (0-100)').item.json.intentScore}/100): ${$('Compute Weighted ICP Intent Score (0-100)').item.json.companyName}* — ${$('Compute Weighted ICP Intent Score (0-100)').item.json.totalOpenRoles} roles on ${$('Compute Weighted ICP Intent Score (0-100)').item.json.atsProvider} | Triggers: ${$('Compute Weighted ICP Intent Score (0-100)').item.json.intentTriggersText || 'None'} | Queued in Warm_Accounts.` }}",
+        "text": "={{ `:large_yellow_circle: *WARM ABM Signal (${$('Compute ICP Intent Score').item.json.intentScore}/100): ${$('Compute ICP Intent Score').item.json.companyName}* — ${$('Compute ICP Intent Score').item.json.totalOpenRoles} roles on ${$('Compute ICP Intent Score').item.json.atsProvider} | Triggers: ${$('Compute ICP Intent Score').item.json.intentTriggersText || 'None'} | Queued in Warm_Accounts.` }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
       },
       "id": "abm-warm-slack",
-      "name": "Post Warm Account Signal to Slack",
+      "name": "Post Warm Signal to Slack",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        3100,
-        440
+        2528,
+        656
       ],
       "credentials": {
         "slackOAuth2Api": {
@@ -797,7 +876,7 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "={{ $('Workflow Configuration').first().json.googleSheetId }}",
+          "value": "={{ $('Set Workflow Configuration').first().json.googleSheetId }}",
           "mode": "id"
         },
         "sheetName": {
@@ -819,12 +898,12 @@
         "options": {}
       },
       "id": "abm-monitor-sheet",
-      "name": "Log Monitor Coverage to Sheet",
+      "name": "Log Monitor Coverage to Sheets",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2800,
-        680
+        2304,
+        1024
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -835,15 +914,15 @@
     },
     {
       "parameters": {
-        "jsCode": "// Compile run-level telemetry once Batch Loop completes (done output 0).\nlet scored = [];\ntry {\n  scored = $('Compute Weighted ICP Intent Score (0-100)').all().map((i) => i.json);\n} catch {\n  scored = [];\n}\n\nlet errors = [];\ntry {\n  errors = $('Format Lookup Error').all().map((i) => i.json);\n} catch {\n  errors = [];\n}\n\nconst hot = scored.filter((r) => r.tier === 'HOT');\nconst warm = scored.filter((r) => r.tier === 'WARM');\nconst monitor = scored.filter((r) => r.tier === 'MONITOR');\n\nconst topHotList = hot\n  .sort((a, b) => Number(b.intentScore) - Number(a.intentScore))\n  .slice(0, 5)\n  .map((r) => `• *${r.companyName}* (${r.intentScore}/100, ${r.atsProvider}, ${r.totalOpenRoles} roles)`) \n  .join('\\n');\n\nreturn [\n  {\n    json: {\n      runCompletedAt: new Date().toISOString(),\n      totalEvaluated: scored.length + errors.length,\n      hotCount: hot.length,\n      warmCount: warm.length,\n      monitorCount: monitor.length,\n      errorCount: errors.length,\n      summaryText: [\n        `:bar_chart: *ABM Hiring-Intent Run Digest*`,\n        `• Evaluated: *${scored.length + errors.length}* accounts | :fire: HOT: *${hot.length}* | :large_yellow_circle: WARM: *${warm.length}* | :white_circle: MONITOR: *${monitor.length}* | :warning: Errors: *${errors.length}*`,\n        topHotList ? `\\n*Top HOT Accounts (Gmail Drafts Ready):*\\n${topHotList}` : '\\nNo new HOT accounts crossed the threshold this cycle.',\n      ].join('\\n'),\n    },\n  },\n];"
+        "jsCode": "// Compile run-level telemetry once Batch Loop completes (done output 0).\nlet scored = [];\ntry {\n  scored = $('Compute ICP Intent Score').all().map((i) => i.json);\n} catch {\n  scored = [];\n}\n\nlet errors = [];\ntry {\n  errors = $('Format ATS Lookup Error').all().map((i) => i.json);\n} catch {\n  errors = [];\n}\n\nconst hot = scored.filter((r) => r.tier === 'HOT');\nconst warm = scored.filter((r) => r.tier === 'WARM');\nconst monitor = scored.filter((r) => r.tier === 'MONITOR');\n\nconst topHotList = hot\n  .sort((a, b) => Number(b.intentScore) - Number(a.intentScore))\n  .slice(0, 5)\n  .map((r) => `• *${r.companyName}* (${r.intentScore}/100, ${r.atsProvider}, ${r.totalOpenRoles} roles)`) \n  .join('\\n');\n\nreturn [\n  {\n    json: {\n      runCompletedAt: new Date().toISOString(),\n      totalEvaluated: scored.length + errors.length,\n      hotCount: hot.length,\n      warmCount: warm.length,\n      monitorCount: monitor.length,\n      errorCount: errors.length,\n      summaryText: [\n        `:bar_chart: *ABM Hiring-Intent Run Digest*`,\n        `• Evaluated: *${scored.length + errors.length}* accounts | :fire: HOT: *${hot.length}* | :large_yellow_circle: WARM: *${warm.length}* | :white_circle: MONITOR: *${monitor.length}* | :warning: Errors: *${errors.length}*`,\n        topHotList ? `\\n*Top HOT Accounts (Gmail Drafts Ready):*\\n${topHotList}` : '\\nNo new HOT accounts crossed the threshold this cycle.',\n      ].join('\\n'),\n    },\n  },\n];"
       },
       "id": "abm-build-digest",
       "name": "Build Executive Run Summary",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1660,
-        40
+        1152,
+        112
       ]
     },
     {
@@ -851,7 +930,7 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "={{ $('Workflow Configuration').first().json.slackDigestChannel }}",
+          "value": "={{ $('Set Workflow Configuration').first().json.slackDigestChannel }}",
           "mode": "id"
         },
         "text": "={{ $json.summaryText }}",
@@ -860,12 +939,12 @@
         }
       },
       "id": "abm-post-digest",
-      "name": "Post Executive Run Digest to Slack",
+      "name": "Post Executive Digest to Slack",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1960,
-        40
+        1376,
+        112
       ],
       "credentials": {
         "slackOAuth2Api": {
@@ -876,100 +955,100 @@
     }
   ],
   "connections": {
-    "Schedule Twice-Weekly (Mon & Thu 08:00)": {
+    "Trigger Twice Weekly Schedule": {
       "main": [
         [
           {
-            "node": "Workflow Configuration",
+            "node": "Set Workflow Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Manual Test Trigger": {
+    "Trigger Manual Test Run": {
       "main": [
         [
           {
-            "node": "Workflow Configuration",
+            "node": "Set Workflow Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "On-Demand Account Webhook": {
+    "Receive On Demand Account Webhook": {
       "main": [
         [
           {
-            "node": "Workflow Configuration",
+            "node": "Set Workflow Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Workflow Configuration": {
+    "Set Workflow Configuration": {
       "main": [
         [
           {
-            "node": "Read Target Accounts Sheet",
+            "node": "Read Target Accounts from Sheets",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Read Alert History Sheet",
+            "node": "Read Alert History from Sheets",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Read Target Accounts Sheet": {
+    "Read Target Accounts from Sheets": {
       "main": [
         [
           {
-            "node": "Merge Targets & Alert History",
+            "node": "Merge Targets and Alert History",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Read Alert History Sheet": {
+    "Read Alert History from Sheets": {
       "main": [
         [
           {
-            "node": "Merge Targets & Alert History",
+            "node": "Merge Targets and Alert History",
             "type": "main",
             "index": 1
           }
         ]
       ]
     },
-    "Merge Targets & Alert History": {
+    "Merge Targets and Alert History": {
       "main": [
         [
           {
-            "node": "Deduplicate & Apply 14-Day Cooldown",
+            "node": "Filter Accounts by Cooldown",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Deduplicate & Apply 14-Day Cooldown": {
+    "Filter Accounts by Cooldown": {
       "main": [
         [
           {
-            "node": "Batch Loop (1 Account / Step)",
+            "node": "Loop Over Target Accounts",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Batch Loop (1 Account / Step)": {
+    "Loop Over Target Accounts": {
       "main": [
         [
           {
@@ -980,65 +1059,65 @@
         ],
         [
           {
-            "node": "Rate-Limit Guard (5s Wait)",
+            "node": "Wait 5 Seconds Between Requests",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Rate-Limit Guard (5s Wait)": {
+    "Wait 5 Seconds Between Requests": {
       "main": [
         [
           {
-            "node": "Fetch Live ATS & Hiring Signals (RilaFish)",
+            "node": "Fetch Live ATS Hiring Signals",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Fetch Live ATS & Hiring Signals (RilaFish)": {
+    "Fetch Live ATS Hiring Signals": {
       "main": [
         [
           {
-            "node": "Compute Weighted ICP Intent Score (0-100)",
+            "node": "Compute ICP Intent Score",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Format Lookup Error",
+            "node": "Format ATS Lookup Error",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Format Lookup Error": {
+    "Format ATS Lookup Error": {
       "main": [
         [
           {
-            "node": "Log Failed Lookup to Error Sheet",
+            "node": "Log Failed Lookup to Sheets",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Log Failed Lookup to Error Sheet": {
+    "Log Failed Lookup to Sheets": {
       "main": [
         [
           {
-            "node": "Batch Loop (1 Account / Step)",
+            "node": "Loop Over Target Accounts",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Compute Weighted ICP Intent Score (0-100)": {
+    "Compute ICP Intent Score": {
       "main": [
         [
           {
@@ -1053,50 +1132,50 @@
       "main": [
         [
           {
-            "node": "AI Account Strategist (Draft Playbook)",
+            "node": "Draft Hot Account Playbook",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Append to Warm Nurture Queue",
+            "node": "Append Warm Account to Sheets",
             "type": "main",
             "index": 0
           }
         ],
         [
           {
-            "node": "Log Monitor Coverage to Sheet",
+            "node": "Log Monitor Coverage to Sheets",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "OpenAI Chat Model (gpt-4o-mini)": {
+    "OpenAI GPT 4o Mini Model": {
       "ai_languageModel": [
         [
           {
-            "node": "AI Account Strategist (Draft Playbook)",
+            "node": "Draft Hot Account Playbook",
             "type": "ai_languageModel",
             "index": 0
           }
         ]
       ]
     },
-    "Structured Outreach Parser": {
+    "Parse Structured Outreach JSON": {
       "ai_outputParser": [
         [
           {
-            "node": "AI Account Strategist (Draft Playbook)",
+            "node": "Draft Hot Account Playbook",
             "type": "ai_outputParser",
             "index": 0
           }
         ]
       ]
     },
-    "AI Account Strategist (Draft Playbook)": {
+    "Draft Hot Account Playbook": {
       "main": [
         [
           {
@@ -1111,62 +1190,62 @@
       "main": [
         [
           {
-            "node": "Send Instant Hot Account Slack Alert",
+            "node": "Post Hot Account Alert to Slack",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Send Instant Hot Account Slack Alert": {
+    "Post Hot Account Alert to Slack": {
       "main": [
         [
           {
-            "node": "Upsert Hot Account to Alert History",
+            "node": "Upsert Alert History in Sheets",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Upsert Hot Account to Alert History": {
+    "Upsert Alert History in Sheets": {
       "main": [
         [
           {
-            "node": "Batch Loop (1 Account / Step)",
+            "node": "Loop Over Target Accounts",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Append to Warm Nurture Queue": {
+    "Append Warm Account to Sheets": {
       "main": [
         [
           {
-            "node": "Post Warm Account Signal to Slack",
+            "node": "Post Warm Signal to Slack",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Post Warm Account Signal to Slack": {
+    "Post Warm Signal to Slack": {
       "main": [
         [
           {
-            "node": "Batch Loop (1 Account / Step)",
+            "node": "Loop Over Target Accounts",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Log Monitor Coverage to Sheet": {
+    "Log Monitor Coverage to Sheets": {
       "main": [
         [
           {
-            "node": "Batch Loop (1 Account / Step)",
+            "node": "Loop Over Target Accounts",
             "type": "main",
             "index": 0
           }
@@ -1177,7 +1256,7 @@
       "main": [
         [
           {
-            "node": "Post Executive Run Digest to Slack",
+            "node": "Post Executive Digest to Slack",
             "type": "main",
             "index": 0
           }
