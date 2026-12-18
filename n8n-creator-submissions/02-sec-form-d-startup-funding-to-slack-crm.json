@@ -1,52 +1,100 @@
 {
-  "name": "Daily SEC Form D $1M+ Startup Funding Alerts to Slack & CRM Sheet",
+  "name": "AI Venture Deal-Flow Radar: SEC Form D Scoring, Dedupe, Tiered Routing & Intro Drafts",
   "nodes": [
     {
       "parameters": {
-        "content": "## What this workflow does\nMonitors official SEC EDGAR Form D private placement filings every weekday morning via **RilaFish SEC Form D Startup Funding & VC Deal Leads** on Apify.\n\n- Excludes pooled investment / hedge funds so you only see real operating startups.\n- Filters for newly funded companies that raised **$1,000,000+** in equity.\n- Logs structured startup profiles (issuer, state, amount sold, Rule 506(b)/506(c), executive officers, issuer phone, and EDGAR link) to **Google Sheets** (or swap in HubSpot) and posts instant deal-flow alerts to **Slack**.",
-        "height": 260,
-        "width": 440,
+        "content": "## Zone 1 — Overview & Setup\n**AI Venture Deal-Flow Radar** monitors official SEC EDGAR Form D private placements every weekday via the public Apify Actor `rilafish/sec-form-d-funding-leads-mcp`.\n\n### Quick Setup (4 steps)\n1. Create a Google Sheet with 3 tabs: `Processed_Filings` (cols: `accessionNumber, companyName, tier, dealScore, totalAmountSoldUsd, state, industryGroup, executives, issuerPhone, processedAt`), `Watchlist_Filings`, `Error_Log`.\n2. Create an n8n **Header Auth** credential (`Authorization: Bearer YOUR_APIFY_TOKEN` — free $5/mo Apify credit covers ~1,250 filings/mo).\n3. Open **Deal-Flow Configuration** and replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_DEAL_ROOM_CHANNEL_ID`, and `YOUR_DIGEST_CHANNEL_ID`.\n4. Connect **Google Sheets**, **Slack**, **OpenAI**, and **Gmail** credentials.",
+        "height": 320,
+        "width": 520,
         "color": 5
       },
-      "id": "note-sec-overview",
-      "name": "Sticky Note - What This Workflow Does",
+      "id": "sec-note-overview",
+      "name": "Sticky Note - Overview & Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -240,
-        -120
+        -60,
+        -240
       ]
     },
     {
       "parameters": {
-        "content": "## Setup in 3 steps\n1. **Apify API Header Auth**: Create a *Header Auth* credential in n8n with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. **Edit Deal Filters**: Open **Configure Deal-Flow Filters** to customize `lookbackDays`, `minAmountSoldUsd`, `states`, and `industryGroups`. `onlyNew: true` prevents duplicate alerts across daily runs.\n3. **Connect Slack & Google Sheets**: Attach your Slack OAuth2 credential (`YOUR_SLACK_CHANNEL_ID`) and Google Sheets OAuth2 credential (`YOUR_GOOGLE_SHEET_ID`).",
-        "height": 260,
-        "width": 440,
+        "content": "## Zone 2 — Parallel Ingestion, Error Recovery & Dedupe\nReads `Processed_Filings` in parallel with live SEC EDGAR Form D retrieval. If the Apify/EDGAR call fails, the error branch logs to `Error_Log` and alerts Slack cleanly.\n\n`Deduplicate & Filter Operating Startups` drops previously alerted accession numbers and guarantees hedge/VC pooled investment funds are excluded.",
+        "height": 220,
+        "width": 780,
         "color": 4
       },
-      "id": "note-sec-setup",
-      "name": "Sticky Note - Setup in 3 Steps",
+      "id": "sec-note-ingest",
+      "name": "Sticky Note - Ingestion & Error Recovery",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        240,
-        -120
+        520,
+        -140
       ]
     },
     {
       "parameters": {
-        "content": "## Customization & HubSpot CRM Tips\n- **HubSpot integration**: Replace or pair the **Log Funded Startup to Sheet** node with n8n's native **HubSpot** node (`Company -> Create/Update`) mapped to `companyName`, `issuerPhone`, `state`, and `totalAmountSoldUsd`.\n- **Cost control**: Apify Pay-Per-Event charges only per delivered filing (`$0` on skipped duplicates when `onlyNew: true`).\n- **Security**: Zero hardcoded tokens, personal IDs, or webhooks.",
-        "height": 260,
-        "width": 440,
+        "content": "## Zone 3 — Deal Scoring & Throttled Batch Loop\nScores each newly funded startup (`0–100`) by capital raised, ICP state, industry group, executive roster completeness, direct phone availability, and Rule 506(c) signal.\n\nProcesses 1 filing per loop step (`splitInBatches` v3 output `1`) with a 2-second throttle guard so downstream Slack/Gmail/Sheets APIs never hit burst limits.",
+        "height": 200,
+        "width": 840,
         "color": 6
       },
-      "id": "note-sec-tips",
-      "name": "Sticky Note - Customization Tips",
+      "id": "sec-note-scoring",
+      "name": "Sticky Note - Scoring & Batch Loop",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        720,
-        -120
+        1360,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Zone 4 — Error Recovery Audit Trail\nAny upstream timeout or API error from `Fetch SEC Form D Filings (Apify)` routes here (`continueErrorOutput`), appending full diagnostics to `Error_Log` and posting a non-blocking ops notice to Slack.",
+        "height": 180,
+        "width": 780,
+        "color": 3
+      },
+      "id": "sec-note-error",
+      "name": "Sticky Note - Error Recovery Branch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        800,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Zone 5 — 3-Way Switch, AI Venture Analyst & CRM Delivery\n- **MEGA_ROUND** (`>= $10M` or score `>= 75`): `gpt-4o-mini` + **Structured Deal Brief Parser** drafts a tailored executive intro email -> **Gmail Draft** + **Deal Room Slack Alert** + `Processed_Filings` upsert.\n- **CORE_ICP** (`$1M–$10M`): Direct CRM sheet upsert + Slack signal (zero LLM cost).\n- **WATCHLIST** (`< $1M`): Archived to `Watchlist_Filings`.",
+        "height": 200,
+        "width": 1120,
+        "color": 7
+      },
+      "id": "sec-note-ai",
+      "name": "Sticky Note - AI Analyst & Tiered Delivery",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2480,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Zone 6 — Daily Deal-Flow Executive Digest\nFires once when `Batch Loop` finishes (`done` output `0`), posting total new operating startups, aggregate capital raised, and tier counts to Slack.",
+        "height": 160,
+        "width": 580,
+        "color": 2
+      },
+      "id": "sec-note-digest",
+      "name": "Sticky Note - Daily Executive Digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        -200
       ]
     },
     {
@@ -60,24 +108,24 @@
           ]
         }
       },
-      "id": "sec-schedule-trigger",
+      "id": "sec-trigger-schedule",
       "name": "Weekday 08:30 Deal-Flow Trigger",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -220,
-        240
+        0,
+        140
       ]
     },
     {
       "parameters": {},
-      "id": "sec-manual-trigger",
-      "name": "Manual Test Trigger",
+      "id": "sec-trigger-manual",
+      "name": "Manual Deal-Flow Run",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -220,
-        420
+        0,
+        380
       ]
     },
     {
@@ -85,47 +133,108 @@
         "assignments": {
           "assignments": [
             {
-              "id": "sec-lookback",
+              "id": "sec-cfg-lookback",
               "name": "lookbackDays",
               "value": 7,
               "type": "number"
             },
             {
-              "id": "sec-min-sold",
-              "name": "minAmountSoldUsd",
+              "id": "sec-cfg-mega",
+              "name": "megaRoundUsd",
+              "value": 10000000,
+              "type": "number"
+            },
+            {
+              "id": "sec-cfg-core",
+              "name": "coreIcpUsd",
               "value": 1000000,
               "type": "number"
             },
             {
-              "id": "sec-states",
-              "name": "states",
-              "value": "={{ [\"CA\", \"NY\", \"TX\", \"MA\", \"WA\"] }}",
+              "id": "sec-cfg-states",
+              "name": "targetStates",
+              "value": "={{ [\"CA\", \"NY\", \"TX\", \"MA\", \"WA\", \"CO\"] }}",
               "type": "array"
             },
             {
-              "id": "sec-industries",
-              "name": "industryGroups",
+              "id": "sec-cfg-industries",
+              "name": "targetIndustries",
               "value": "={{ [\"Technology\", \"Other Technology\", \"Biotechnology\", \"Health Care\"] }}",
               "type": "array"
             },
             {
-              "id": "sec-max-items",
+              "id": "sec-cfg-max",
               "name": "maxItems",
               "value": 40,
               "type": "number"
+            },
+            {
+              "id": "sec-cfg-sheet",
+              "name": "googleSheetId",
+              "value": "YOUR_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "sec-cfg-dealroom",
+              "name": "slackDealRoomChannel",
+              "value": "YOUR_DEAL_ROOM_CHANNEL_ID",
+              "type": "string"
+            },
+            {
+              "id": "sec-cfg-digest",
+              "name": "slackDigestChannel",
+              "value": "YOUR_DIGEST_CHANNEL_ID",
+              "type": "string"
+            },
+            {
+              "id": "sec-cfg-owner",
+              "name": "dealOwnerEmail",
+              "value": "deals@example.com",
+              "type": "string"
             }
           ]
         },
         "options": {}
       },
-      "id": "sec-config-set",
-      "name": "Configure Deal-Flow Filters",
+      "id": "sec-config-node",
+      "name": "Deal-Flow Configuration",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        40,
-        320
+        280,
+        260
       ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Processed_Filings",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "sec-read-processed",
+      "name": "Read Processed Filings Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        560,
+        140
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      },
+      "alwaysOutputData": true
     },
     {
       "parameters": {
@@ -148,162 +257,524 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: '', lookbackDays: $json.lookbackDays, includeAmendments: false, excludePooledFunds: true, industryGroups: $json.industryGroups, states: $json.states, minAmountSoldUsd: $json.minAmountSoldUsd, onlyWithPhone: false, onlyNew: true, maxItems: $json.maxItems }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: '', lookbackDays: $json.lookbackDays, includeAmendments: false, excludePooledFunds: true, industryGroups: $json.targetIndustries, states: $json.targetStates, minAmountSoldUsd: 250000, onlyWithPhone: false, onlyNew: false, maxItems: $json.maxItems }) }}",
         "options": {
           "timeout": 180000
         }
       },
-      "id": "sec-apify-http",
-      "name": "Fetch New SEC Form D Filings (Apify)",
+      "id": "sec-fetch-apify",
+      "name": "Fetch SEC Form D Filings (Apify)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        300,
-        320
+        560,
+        420
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "YOUR_APIFY_HEADER_AUTH_CREDENTIAL_ID",
+          "id": "replace-with-your-apify-header-auth-credential-id",
           "name": "Apify Bearer Token (Header Auth)"
         }
-      }
-    },
-    {
-      "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": false,
-            "leftValue": "",
-            "typeValidation": "loose"
-          },
-          "conditions": [
-            {
-              "id": "cond-sec-amount",
-              "leftValue": "={{ Number($json.totalAmountSoldUsd || 0) }}",
-              "rightValue": 1000000,
-              "operator": {
-                "type": "number",
-                "operation": "gte"
-              }
-            },
-            {
-              "id": "cond-sec-operating",
-              "leftValue": "={{ Boolean($json.isPooledInvestmentFund) }}",
-              "rightValue": false,
-              "operator": {
-                "type": "boolean",
-                "operation": "equals"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
       },
-      "id": "sec-filter-if",
-      "name": "Filter Operating Startups >= $1M Raised",
-      "type": "n8n-nodes-base.if",
-      "typeVersion": 2,
-      "position": [
-        560,
-        320
-      ]
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 4000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
             {
-              "id": "lead-company",
-              "name": "companyName",
-              "value": "={{ $json.companyName || 'Unknown Issuer' }}",
+              "id": "sec-err-stage",
+              "name": "stage",
+              "value": "Fetch SEC Form D Filings (Apify)",
               "type": "string"
             },
             {
-              "id": "lead-sold",
-              "name": "totalAmountSoldUsd",
-              "value": "={{ Number($json.totalAmountSoldUsd || 0) }}",
-              "type": "number"
-            },
-            {
-              "id": "lead-offering",
-              "name": "totalOfferingAmountUsd",
-              "value": "={{ Number($json.totalOfferingAmountUsd || 0) }}",
-              "type": "number"
-            },
-            {
-              "id": "lead-industry",
-              "name": "industryGroup",
-              "value": "={{ $json.industryGroup || '' }}",
+              "id": "sec-err-msg",
+              "name": "errorMessage",
+              "value": "={{ $json.error?.message || $json.message || 'SEC Form D Apify API request failed' }}",
               "type": "string"
             },
             {
-              "id": "lead-state",
-              "name": "state",
-              "value": "={{ $json.businessAddress?.stateOrCountry || $json.state || '' }}",
-              "type": "string"
-            },
-            {
-              "id": "lead-phone",
-              "name": "issuerPhone",
-              "value": "={{ $json.issuerPhone || '' }}",
-              "type": "string"
-            },
-            {
-              "id": "lead-executives",
-              "name": "executives",
-              "value": "={{ Array.isArray($json.relatedPersons) ? $json.relatedPersons.slice(0, 3).map(p => p.fullName || [p.firstName, p.lastName].filter(Boolean).join(' ')).filter(Boolean).join(', ') : '' }}",
-              "type": "string"
-            },
-            {
-              "id": "lead-date",
-              "name": "filingDate",
-              "value": "={{ $json.filingDate || '' }}",
-              "type": "string"
-            },
-            {
-              "id": "lead-url",
-              "name": "edgarFilingUrl",
-              "value": "={{ $json.edgarFilingUrl || $json.filingUrl || '' }}",
+              "id": "sec-err-ts",
+              "name": "failedAt",
+              "value": "={{ $now.toISO() }}",
               "type": "string"
             }
           ]
         },
         "options": {}
       },
-      "id": "sec-format-lead",
-      "name": "Format Startup Funding Lead",
+      "id": "sec-format-error",
+      "name": "Format SEC Fetch Error",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        820,
-        240
+        840,
+        720
       ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Deal-Flow Configuration').first().json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Error_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "sec-log-error",
+      "name": "Log SEC Fetch Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1120,
+        720
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      }
     },
     {
       "parameters": {
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "YOUR_SLACK_CHANNEL_ID",
+          "value": "={{ $('Deal-Flow Configuration').first().json.slackDigestChannel }}",
           "mode": "id"
         },
-        "text": "={{ `:rocket: *New $1M+ SEC Form D Funding: ${$json.companyName}*\\n*Amount Sold:* $${Number($json.totalAmountSoldUsd).toLocaleString()} (Offering: $${Number($json.totalOfferingAmountUsd).toLocaleString()})\\n*Industry:* ${$json.industryGroup || 'N/A'} | *State:* ${$json.state || 'N/A'} | *Filed:* ${$json.filingDate}\\n*Executives:* ${$json.executives || 'See filing'} | *Phone:* ${$json.issuerPhone || 'N/A'}\\n*SEC EDGAR:* ${$json.edgarFilingUrl}` }}",
+        "text": "={{ `:warning: *SEC Form D Deal-Flow Radar Fetch Error*\\n*Stage:* ${$json.stage}\\n*Error:* ${$json.errorMessage}\\n*Logged at:* ${$json.failedAt}` }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
       },
-      "id": "sec-slack-alert",
-      "name": "Post Deal-Flow Alert to Slack",
+      "id": "sec-slack-error",
+      "name": "Post Error Alert to Slack",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1080,
-        160
+        1400,
+        720
       ],
       "credentials": {
         "slackOAuth2Api": {
-          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "id": "replace-with-your-slack-credential-id",
+          "name": "Slack Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "options": {}
+      },
+      "id": "sec-merge-history",
+      "name": "Merge Filings & History",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        840,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deduplicate incoming SEC Form D filings against Processed_Filings history and exclude pooled funds.\nconst seenAccessions = new Set();\nconst candidates = [];\n\nfor (const item of items) {\n  const row = item.json || {};\n  const acc = String(row.accessionNumber || '').trim();\n  if (!acc) continue;\n\n  // Historical rows contain processedAt\n  if (row.processedAt !== undefined) {\n    seenAccessions.add(acc);\n  } else {\n    candidates.push(row);\n  }\n}\n\nconst emitted = new Set();\nconst fresh = [];\nfor (const f of candidates) {\n  const acc = String(f.accessionNumber || '').trim();\n  if (!acc || seenAccessions.has(acc) || emitted.has(acc)) continue;\n  if (f.isPooledInvestmentFund === true) continue;\n  emitted.add(acc);\n\n  const executives = Array.isArray(f.relatedPersons)\n    ? f.relatedPersons\n        .slice(0, 4)\n        .map((p) => p.fullName || [p.firstName, p.lastName].filter(Boolean).join(' '))\n        .filter(Boolean)\n        .join(', ')\n    : '';\n\n  fresh.push({\n    json: {\n      accessionNumber: acc,\n      companyName: String(f.companyName || 'Unknown Issuer').trim(),\n      cik: String(f.cik || ''),\n      totalAmountSoldUsd: Number(f.totalAmountSoldUsd || 0),\n      totalOfferingAmountUsd: Number(f.totalOfferingAmountUsd || 0),\n      industryGroup: String(f.industryGroup || 'Unknown'),\n      state: String(f.issuerAddress?.stateOrCountry || f.businessAddress?.stateOrCountry || f.state || ''),\n      city: String(f.issuerAddress?.city || f.businessAddress?.city || ''),\n      issuerPhone: String(f.phoneNumber || f.issuerPhone || ''),\n      exemptions: Array.isArray(f.exemptions) ? f.exemptions.join(', ') : String(f.exemptions || ''),\n      executives,\n      executiveCount: Array.isArray(f.relatedPersons) ? f.relatedPersons.length : 0,\n      filingDate: String(f.filingDate || ''),\n      secFilingUrl: String(f.secFilingUrl || f.edgarFilingUrl || f.filingUrl || ''),\n      dealBriefMarkdown: String(f.dealBriefMarkdown || '').slice(0, 1200),\n    },\n  });\n}\n\nreturn fresh;"
+      },
+      "id": "sec-dedupe-filter",
+      "name": "Deduplicate & Filter Operating Startups",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Deterministic 0-100 venture deal scorer + 3-way tier classifier.\nconst cfg = $('Deal-Flow Configuration').first().json;\nconst megaUsd = Number(cfg.megaRoundUsd ?? 10000000);\nconst coreUsd = Number(cfg.coreIcpUsd ?? 1000000);\nconst stateSet = new Set((cfg.targetStates || []).map((s) => String(s).toUpperCase()));\nconst indSet = new Set((cfg.targetIndustries || []).map((s) => String(s).toLowerCase()));\n\nreturn items.map((item) => {\n  const d = item.json || {};\n  const sold = Number(d.totalAmountSoldUsd || 0);\n  const offering = Number(d.totalOfferingAmountUsd || 0);\n  const st = String(d.state || '').toUpperCase();\n  const ind = String(d.industryGroup || '').toLowerCase();\n\n  let score = 0;\n  const factors = [];\n\n  // 1. Capital sold scale (up to 45 pts)\n  const capPts = sold >= megaUsd ? 45 : sold >= 5000000 ? 35 : sold >= coreUsd ? 25 : sold >= 250000 ? 12 : 0;\n  score += capPts;\n  if (capPts > 0) factors.push(`CapitalSold:$${Math.round(sold / 1000)}k(+${capPts})`);\n\n  // 2. Target geography (15 pts)\n  if (stateSet.has(st)) {\n    score += 15;\n    factors.push(`ICPState:${st}(+15)`);\n  }\n  // 3. Target industry (15 pts)\n  if (indSet.has(ind)) {\n    score += 15;\n    factors.push(`Industry:${d.industryGroup}(+15)`);\n  }\n  // 4. Direct contactability (phone + named executives, up to 15 pts)\n  if (d.issuerPhone) {\n    score += 8;\n    factors.push('DirectPhone(+8)');\n  }\n  if (Number(d.executiveCount || 0) >= 2) {\n    score += 7;\n    factors.push(`Execs:${d.executiveCount}(+7)`);\n  }\n  // 5. Rule 506(c) / high completion ratio (10 pts)\n  if (String(d.exemptions || '').toLowerCase().includes('06c') || (offering > 0 && sold / offering >= 0.7)) {\n    score += 10;\n    factors.push('HighMomentum(+10)');\n  }\n\n  score = Math.min(100, Math.round(score));\n  let tier = 'WATCHLIST';\n  if (sold >= megaUsd || score >= 75) tier = 'MEGA_ROUND';\n  else if (sold >= coreUsd || score >= 50) tier = 'CORE_ICP';\n\n  return {\n    json: {\n      ...d,\n      dealScore: score,\n      scoreBreakdown: factors.join(' | '),\n      tier,\n    },\n  };\n});"
+      },
+      "id": "sec-score-deals",
+      "name": "Compute Venture Deal Score (0-100)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "sec-batch-loop",
+      "name": "Batch Loop (1 Deal / Step)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1680,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "seconds"
+      },
+      "id": "sec-wait-guard",
+      "name": "Throttle Guard (2s Wait)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1960,
+        280
+      ],
+      "webhookId": "replace-with-generated-sec-wait-id"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "outputKey": "MEGA_ROUND",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "cond-mega",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "MEGA_ROUND"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "CORE_ICP",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "cond-core",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "CORE_ICP"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "WATCHLIST",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "cond-watch",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "WATCHLIST"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
+      },
+      "id": "sec-route-switch",
+      "name": "Route by Funding Tier",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        2240,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ `Draft an executive outbound deal brief and concise congratulatory intro email for this newly funded startup.\n\nCompany: ${$json.companyName}\nCapital Sold (USD): $${Number($json.totalAmountSoldUsd).toLocaleString()} / Offering: $${Number($json.totalOfferingAmountUsd).toLocaleString()}\nIndustry: ${$json.industryGroup} | Location: ${$json.city}, ${$json.state}\nFiling Date: ${$json.filingDate} | Exemptions: ${$json.exemptions}\nExecutives: ${$json.executives || 'Not listed'}\nDirect Phone: ${$json.issuerPhone || 'N/A'}\nDeal Score: ${$json.dealScore}/100 (${$json.scoreBreakdown})\nSEC EDGAR URL: ${$json.secFilingUrl}` }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a B2B Venture & Enterprise Growth Analyst. Base every statement strictly on the SEC Form D facts provided, never fabricate investors or revenue, and output strict JSON matching the schema."
+            }
+          ]
+        }
+      },
+      "id": "sec-ai-analyst",
+      "name": "AI Venture Deal Analyst (Draft Intro)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        2560,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "sec-openai-model",
+      "name": "OpenAI Chat Model (gpt-4o-mini)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2520,
+        -120
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "replace-with-your-openai-credential-id",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"dealThesis\": { \"type\": \"string\", \"description\": \"2-sentence investment or B2B buyer urgency brief based on raise size and industry\" },\n    \"postFundingPriorities\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" },\n      \"description\": \"Top 3 likely 90-day spending priorities after closing this round\"\n    },\n    \"primaryContact\": { \"type\": \"string\", \"description\": \"Best executive officer from the filing to contact\" },\n    \"emailSubject\": { \"type\": \"string\", \"description\": \"Concise congratulatory subject line (<60 chars)\" },\n    \"emailBody\": { \"type\": \"string\", \"description\": \"Plain-text warm intro email (<110 words) referencing the new funding milestone\" }\n  },\n  \"required\": [\"dealThesis\", \"postFundingPriorities\", \"primaryContact\", \"emailSubject\", \"emailBody\"]\n}"
+      },
+      "id": "sec-output-parser",
+      "name": "Structured Deal Brief Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        2800,
+        -120
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "create",
+        "subject": "={{ $json.output?.emailSubject || `[Form D Mega Round] ${$('Batch Loop (1 Deal / Step)').item.json.companyName}` }}",
+        "emailType": "text",
+        "message": "={{ `${$json.output?.emailBody || ''}\n\n---\nDeal Brief (Internal):\n• Primary Contact: ${$json.output?.primaryContact || $('Batch Loop (1 Deal / Step)').item.json.executives}\n• Thesis: ${$json.output?.dealThesis || ''}\n• 90-Day Priorities: ${(Array.isArray($json.output?.postFundingPriorities) ? $json.output.postFundingPriorities : []).join(' | ')}\n• Direct Phone: ${$('Batch Loop (1 Deal / Step)').item.json.issuerPhone || 'N/A'}\n• SEC EDGAR: ${$('Batch Loop (1 Deal / Step)').item.json.secFilingUrl}` }}",
+        "options": {
+          "sendTo": "={{ $('Deal-Flow Configuration').first().json.dealOwnerEmail || 'deals@example.com' }}"
+        }
+      },
+      "id": "sec-gmail-draft",
+      "name": "Create Executive Intro Gmail Draft",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2860,
+        100
+      ],
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "replace-with-your-gmail-credential-id",
+          "name": "Gmail Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Deal-Flow Configuration').first().json.slackDealRoomChannel }}",
+          "mode": "id"
+        },
+        "text": "={{ `:rocket: *MEGA ROUND (${$('Batch Loop (1 Deal / Step)').item.json.dealScore}/100): ${$('Batch Loop (1 Deal / Step)').item.json.companyName}*\\n*Raised:* $${Number($('Batch Loop (1 Deal / Step)').item.json.totalAmountSoldUsd).toLocaleString()} (Offering: $${Number($('Batch Loop (1 Deal / Step)').item.json.totalOfferingAmountUsd).toLocaleString()})\\n*Sector:* ${$('Batch Loop (1 Deal / Step)').item.json.industryGroup} | *State:* ${$('Batch Loop (1 Deal / Step)').item.json.state} | *Phone:* ${$('Batch Loop (1 Deal / Step)').item.json.issuerPhone || 'N/A'}\\n*AI Thesis:* ${$('AI Venture Deal Analyst (Draft Intro)').item.json.output?.dealThesis || 'See Gmail draft'}\\n*Intro Draft Saved in Gmail* :white_check_mark: | *EDGAR:* ${$('Batch Loop (1 Deal / Step)').item.json.secFilingUrl}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "sec-slack-mega",
+      "name": "Post Mega-Round Deal Room Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        3140,
+        100
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "replace-with-your-slack-credential-id",
+          "name": "Slack Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Deal-Flow Configuration').first().json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Processed_Filings",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "accessionNumber": "={{ $('Batch Loop (1 Deal / Step)').item.json.accessionNumber }}",
+            "companyName": "={{ $('Batch Loop (1 Deal / Step)').item.json.companyName }}",
+            "tier": "MEGA_ROUND",
+            "dealScore": "={{ $('Batch Loop (1 Deal / Step)').item.json.dealScore }}",
+            "totalAmountSoldUsd": "={{ $('Batch Loop (1 Deal / Step)').item.json.totalAmountSoldUsd }}",
+            "state": "={{ $('Batch Loop (1 Deal / Step)').item.json.state }}",
+            "industryGroup": "={{ $('Batch Loop (1 Deal / Step)').item.json.industryGroup }}",
+            "executives": "={{ $('Batch Loop (1 Deal / Step)').item.json.executives }}",
+            "issuerPhone": "={{ $('Batch Loop (1 Deal / Step)').item.json.issuerPhone }}",
+            "processedAt": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "accessionNumber"
+          ]
+        },
+        "options": {}
+      },
+      "id": "sec-upsert-mega",
+      "name": "Upsert Mega-Round to Processed Filings",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3420,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Deal-Flow Configuration').first().json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Processed_Filings",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "accessionNumber": "={{ $json.accessionNumber }}",
+            "companyName": "={{ $json.companyName }}",
+            "tier": "CORE_ICP",
+            "dealScore": "={{ $json.dealScore }}",
+            "totalAmountSoldUsd": "={{ $json.totalAmountSoldUsd }}",
+            "state": "={{ $json.state }}",
+            "industryGroup": "={{ $json.industryGroup }}",
+            "executives": "={{ $json.executives }}",
+            "issuerPhone": "={{ $json.issuerPhone }}",
+            "processedAt": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "accessionNumber"
+          ]
+        },
+        "options": {}
+      },
+      "id": "sec-upsert-core",
+      "name": "Upsert Core ICP Deal to CRM Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2560,
+        420
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Deal-Flow Configuration').first().json.slackDealRoomChannel }}",
+          "mode": "id"
+        },
+        "text": "={{ `:moneybag: *CORE ICP Deal (${$('Batch Loop (1 Deal / Step)').item.json.dealScore}/100): ${$('Batch Loop (1 Deal / Step)').item.json.companyName}* — $${Number($('Batch Loop (1 Deal / Step)').item.json.totalAmountSoldUsd).toLocaleString()} | ${$('Batch Loop (1 Deal / Step)').item.json.industryGroup} (${$('Batch Loop (1 Deal / Step)').item.json.state}) | Execs: ${$('Batch Loop (1 Deal / Step)').item.json.executives || 'See filing'} | ${$('Batch Loop (1 Deal / Step)').item.json.secFilingUrl}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "sec-slack-core",
+      "name": "Post Core ICP Funding Alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2860,
+        420
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "replace-with-your-slack-credential-id",
           "name": "Slack Account"
         }
       }
@@ -313,32 +784,82 @@
         "operation": "append",
         "documentId": {
           "__rl": true,
-          "value": "YOUR_GOOGLE_SHEET_ID",
+          "value": "={{ $('Deal-Flow Configuration').first().json.googleSheetId }}",
           "mode": "id"
         },
         "sheetName": {
           "__rl": true,
-          "value": "SEC_Form_D_Leads",
+          "value": "Watchlist_Filings",
           "mode": "name"
         },
         "columns": {
-          "mappingMode": "autoMapInputData",
-          "value": {}
+          "mappingMode": "defineBelow",
+          "value": {
+            "accessionNumber": "={{ $json.accessionNumber }}",
+            "companyName": "={{ $json.companyName }}",
+            "dealScore": "={{ $json.dealScore }}",
+            "totalAmountSoldUsd": "={{ $json.totalAmountSoldUsd }}",
+            "state": "={{ $json.state }}",
+            "industryGroup": "={{ $json.industryGroup }}",
+            "filingDate": "={{ $json.filingDate }}",
+            "secFilingUrl": "={{ $json.secFilingUrl }}"
+          }
         },
         "options": {}
       },
-      "id": "sec-sheets-log",
-      "name": "Log Funded Startup to CRM Sheet",
+      "id": "sec-log-watchlist",
+      "name": "Log Watchlist Filing to Sheet",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        1080,
-        340
+        2560,
+        680
       ],
       "credentials": {
         "googleSheetsOAuth2Api": {
-          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "id": "replace-with-your-google-sheets-credential-id",
           "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build daily executive summary once Batch Loop completes (done output 0).\nlet scored = [];\ntry {\n  scored = $('Compute Venture Deal Score (0-100)').all().map((i) => i.json);\n} catch {\n  scored = [];\n}\n\nconst mega = scored.filter((d) => d.tier === 'MEGA_ROUND');\nconst core = scored.filter((d) => d.tier === 'CORE_ICP');\nconst watch = scored.filter((d) => d.tier === 'WATCHLIST');\nconst totalUsd = scored.reduce((sum, d) => sum + Number(d.totalAmountSoldUsd || 0), 0);\n\nconst topList = [...mega, ...core]\n  .sort((a, b) => Number(b.totalAmountSoldUsd) - Number(a.totalAmountSoldUsd))\n  .slice(0, 5)\n  .map((d) => `• *${d.companyName}* — $${Number(d.totalAmountSoldUsd).toLocaleString()} (${d.tier}, ${d.state})`)\n  .join('\\n');\n\nreturn [\n  {\n    json: {\n      completedAt: new Date().toISOString(),\n      totalNewFilings: scored.length,\n      megaCount: mega.length,\n      coreCount: core.length,\n      watchlistCount: watch.length,\n      totalCapitalTrackedUsd: totalUsd,\n      digestText: [\n        `:chart_with_upwards_trend: *Daily SEC Form D Deal-Flow Digest*`,\n        `• New Operating Startups: *${scored.length}* | Total Capital: *$${totalUsd.toLocaleString()}*`,\n        `• :rocket: Mega Rounds: *${mega.length}* (Gmail drafts created) | :moneybag: Core ICP: *${core.length}* | :eyes: Watchlist: *${watch.length}*`,\n        topList ? `\\n*Largest Newly Tracked Rounds:*\\n${topList}` : '\\nNo new $1M+ rounds matched filters today.',\n      ].join('\\n'),\n    },\n  },\n];"
+      },
+      "id": "sec-build-digest",
+      "name": "Build Daily Deal-Flow Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Deal-Flow Configuration').first().json.slackDigestChannel }}",
+          "mode": "id"
+        },
+        "text": "={{ $json.digestText }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "sec-post-digest",
+      "name": "Post Daily Deal-Flow Digest to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2240,
+        0
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "replace-with-your-slack-credential-id",
+          "name": "Slack Account"
         }
       }
     }
@@ -348,68 +869,282 @@
       "main": [
         [
           {
-            "node": "Configure Deal-Flow Filters",
+            "node": "Deal-Flow Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Manual Test Trigger": {
+    "Manual Deal-Flow Run": {
       "main": [
         [
           {
-            "node": "Configure Deal-Flow Filters",
+            "node": "Deal-Flow Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Configure Deal-Flow Filters": {
+    "Deal-Flow Configuration": {
       "main": [
         [
           {
-            "node": "Fetch New SEC Form D Filings (Apify)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Fetch New SEC Form D Filings (Apify)": {
-      "main": [
-        [
-          {
-            "node": "Filter Operating Startups >= $1M Raised",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Filter Operating Startups >= $1M Raised": {
-      "main": [
-        [
-          {
-            "node": "Format Startup Funding Lead",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        []
-      ]
-    },
-    "Format Startup Funding Lead": {
-      "main": [
-        [
-          {
-            "node": "Post Deal-Flow Alert to Slack",
+            "node": "Read Processed Filings Sheet",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Log Funded Startup to CRM Sheet",
+            "node": "Fetch SEC Form D Filings (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Processed Filings Sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge Filings & History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SEC Form D Filings (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Merge Filings & History",
+            "type": "main",
+            "index": 1
+          }
+        ],
+        [
+          {
+            "node": "Format SEC Fetch Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format SEC Fetch Error": {
+      "main": [
+        [
+          {
+            "node": "Log SEC Fetch Error to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log SEC Fetch Error to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Post Error Alert to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge Filings & History": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate & Filter Operating Startups",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate & Filter Operating Startups": {
+      "main": [
+        [
+          {
+            "node": "Compute Venture Deal Score (0-100)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Venture Deal Score (0-100)": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Deal / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Loop (1 Deal / Step)": {
+      "main": [
+        [
+          {
+            "node": "Build Daily Deal-Flow Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Throttle Guard (2s Wait)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Throttle Guard (2s Wait)": {
+      "main": [
+        [
+          {
+            "node": "Route by Funding Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Funding Tier": {
+      "main": [
+        [
+          {
+            "node": "AI Venture Deal Analyst (Draft Intro)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Upsert Core ICP Deal to CRM Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Watchlist Filing to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (gpt-4o-mini)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Venture Deal Analyst (Draft Intro)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Deal Brief Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Venture Deal Analyst (Draft Intro)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Venture Deal Analyst (Draft Intro)": {
+      "main": [
+        [
+          {
+            "node": "Create Executive Intro Gmail Draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Executive Intro Gmail Draft": {
+      "main": [
+        [
+          {
+            "node": "Post Mega-Round Deal Room Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Mega-Round Deal Room Alert": {
+      "main": [
+        [
+          {
+            "node": "Upsert Mega-Round to Processed Filings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Mega-Round to Processed Filings": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Deal / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert Core ICP Deal to CRM Sheet": {
+      "main": [
+        [
+          {
+            "node": "Post Core ICP Funding Alert to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Core ICP Funding Alert to Slack": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Deal / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Watchlist Filing to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Deal / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Daily Deal-Flow Digest": {
+      "main": [
+        [
+          {
+            "node": "Post Daily Deal-Flow Digest to Slack",
             "type": "main",
             "index": 0
           }
@@ -421,7 +1156,7 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "sec-form-d-funding-slack-crm-v1",
+  "versionId": "sec-form-d-ai-deal-radar-v2",
   "meta": {
     "templateCredsSetupCompleted": false
   },
@@ -430,13 +1165,13 @@
       "name": "Sales"
     },
     {
+      "name": "AI"
+    },
+    {
       "name": "VC"
     },
     {
       "name": "SEC"
-    },
-    {
-      "name": "Apify"
     }
   ]
 }

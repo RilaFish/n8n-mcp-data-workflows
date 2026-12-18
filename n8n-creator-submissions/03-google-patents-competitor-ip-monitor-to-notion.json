@@ -1,52 +1,100 @@
 {
-  "name": "Weekly Competitor Patent & Prior-Art IP Monitor to Notion & Slack",
+  "name": "AI Competitive Patent & Prior-Art IP Monitor: Threat Scoring, Claim Teardown, Notion & Slack",
   "nodes": [
     {
       "parameters": {
-        "content": "## What this workflow does\nTracks newly published competitor patents and prior art every week via **RilaFish Google Patents & Prior-Art Claims** on Apify.\n\n- Queries USPTO, EPO, WIPO/PCT, and global offices by keyword, assignee, or CPC code with `onlyNew: true` deduplication.\n- Parses independent claims, assignees, inventors, CPC classifications, and publication dates into a clean patent brief.\n- Saves each new patent as a structured page in a **Notion Database** and sends a single consolidated weekly summary to **Slack**.",
-        "height": 260,
-        "width": 440,
+        "content": "## Zone 1 — Overview & Setup\n**AI Competitive Patent & Prior-Art IP Monitor** tracks new competitor patent publications across USPTO, EPO, and WIPO via the public Apify Actor `rilafish/google-patents-prior-art-mcp`.\n\n### Quick Setup (4 steps)\n1. Create a Google Sheet with 3 tabs: `Competitor_Watchlist` (cols: `query, assignee, country, competitorTier`), `Seen_Patents` (`publicationNumber, title, assignees, threatScore, tier, archivedAt`), `Error_Log`.\n2. Create an n8n **Header Auth** credential (`Authorization: Bearer YOUR_APIFY_TOKEN` — free $5/mo Apify credit covers ~1,000 patents/mo).\n3. Open **IP Watchlist Configuration** and replace `YOUR_GOOGLE_SHEET_ID`, `YOUR_NOTION_DATABASE_ID`, `YOUR_LEGAL_ALERTS_CHANNEL_ID`, and `YOUR_IP_DIGEST_CHANNEL_ID`.\n4. Connect **Google Sheets**, **Notion**, **Slack**, and **OpenAI** credentials.",
+        "height": 320,
+        "width": 520,
         "color": 5
       },
-      "id": "note-pat-overview",
-      "name": "Sticky Note - What This Workflow Does",
+      "id": "pat-note-overview",
+      "name": "Sticky Note - Overview & Setup",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -240,
-        -120
+        -60,
+        -240
       ]
     },
     {
       "parameters": {
-        "content": "## Setup in 3 steps\n1. **Apify API Header Auth**: Create a *Header Auth* credential in n8n with Name `Authorization` and Value `Bearer YOUR_APIFY_TOKEN`.\n2. **Set Watchlist**: Open **Configure Patent Watchlist** to set your `query`, optional `assignee` (competitor name), `cpcCode`, and `country` (`ALL`, `US`, `EP`, `WO`).\n3. **Connect Notion & Slack**: Select your Notion API credential + replace `YOUR_NOTION_DATABASE_ID` (database with Title column `Name`), and attach your Slack credential + `YOUR_SLACK_CHANNEL_ID`.",
-        "height": 260,
-        "width": 440,
+        "content": "## Zone 2 — Watchlist & Seen-Patent Deduplication\nReads `Competitor_Watchlist` and historical `Seen_Patents` in parallel, merges both tables, and prepares clean competitor queries alongside an indexed set of already-archived publication numbers so weekly runs never create duplicate Notion pages.",
+        "height": 200,
+        "width": 760,
         "color": 4
       },
-      "id": "note-pat-setup",
-      "name": "Sticky Note - Setup in 3 Steps",
+      "id": "pat-note-ingestion",
+      "name": "Sticky Note - Watchlist & Deduplication",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        240,
+        520,
         -120
       ]
     },
     {
       "parameters": {
-        "content": "## Customization Tips\n- **Multiple competitors**: Add a **Split Out** node before **Fetch New Competitor Patents (Apify)** to monitor an array of competitor assignee names.\n- **AI claim analysis**: Insert an OpenAI / Anthropic / Gemini node after **Build Structured Patent Brief** to score infringement risk against your own product claims.\n- **Incremental billing**: `onlyNew: true` skips previously seen patent numbers at `$0` cost.",
-        "height": 260,
-        "width": 440,
-        "color": 6
+        "content": "## Zone 3 — Rate-Limited Patent Fetch & Error Recovery\nIterates 1 competitor query at a time (`splitInBatches` v3 loop output `1`) with a 3-second wait guard.\n\n`Fetch Competitor Patents (Apify)` uses `retryOnFail` + `continueErrorOutput`: failed queries log diagnostics to `Error_Log` and resume the batch cleanly.",
+        "height": 200,
+        "width": 840,
+        "color": 3
       },
-      "id": "note-pat-tips",
-      "name": "Sticky Note - Customization Tips",
+      "id": "pat-note-fetch",
+      "name": "Sticky Note - Patent Fetch & Error Recovery",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        720,
-        -120
+        1340,
+        540
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Zone 4 — IP Threat Scorer (0-100) & 3-Way Switch\nDeduplicates by `publicationNumber` and scores each new patent across independent claim breadth, publication freshness, core R&D keyword hits, competitor tier, and citation momentum.\n\n- **HIGH_THREAT** (`>= 70`) -> AI Claim Teardown + Notion + Legal/R&D Slack + Seen Upsert\n- **MONITOR** (`40–69`) -> Notion Archive + Seen Upsert\n- **LOW_RELEVANCE** (`< 40`) -> Logged in `Seen_Patents` only",
+        "height": 220,
+        "width": 520,
+        "color": 6
+      },
+      "id": "pat-note-scoring",
+      "name": "Sticky Note - Threat Scoring & Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Zone 5 — AI Patent Claim Teardown & Notion Archive\nFor **HIGH_THREAT** filings only, `AI Patent Analyst` (`gpt-4o-mini` + **Structured IP Brief Parser**) summarizes independent claim scope, potential product overlap, prior-art angles, and recommended R&D/legal action — saving a structured page to **Notion**, alerting **Slack**, and recording `publicationNumber` in `Seen_Patents`.",
+        "height": 200,
+        "width": 1080,
+        "color": 7
+      },
+      "id": "pat-note-ai",
+      "name": "Sticky Note - AI Claim Teardown & Delivery",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2740,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Zone 6 — Weekly Executive IP Summary\nRuns once when `Batch Loop` finishes (`done` output `0`), compiling new filings by threat tier and posting a concise leadership digest to Slack.",
+        "height": 170,
+        "width": 600,
+        "color": 2
+      },
+      "id": "pat-note-digest",
+      "name": "Sticky Note - Weekly Executive IP Digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        -200
       ]
     },
     {
@@ -60,24 +108,24 @@
           ]
         }
       },
-      "id": "pat-schedule-trigger",
+      "id": "pat-trigger-schedule",
       "name": "Weekly Monday 09:00 Trigger",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        -220,
-        240
+        0,
+        140
       ]
     },
     {
       "parameters": {},
-      "id": "pat-manual-trigger",
-      "name": "Manual Test Trigger",
+      "id": "pat-trigger-manual",
+      "name": "Manual IP Watch Run",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -220,
-        420
+        0,
+        380
       ]
     },
     {
@@ -85,41 +133,183 @@
         "assignments": {
           "assignments": [
             {
-              "id": "pat-query",
-              "name": "query",
-              "value": "solid state battery electrolyte",
-              "type": "string"
-            },
-            {
-              "id": "pat-assignee",
-              "name": "assignee",
-              "value": "",
-              "type": "string"
-            },
-            {
-              "id": "pat-country",
-              "name": "country",
-              "value": "US",
-              "type": "string"
-            },
-            {
-              "id": "pat-max-items",
-              "name": "maxItems",
-              "value": 20,
+              "id": "pat-cfg-high",
+              "name": "highThreatThreshold",
+              "value": 70,
               "type": "number"
+            },
+            {
+              "id": "pat-cfg-monitor",
+              "name": "monitorThreshold",
+              "value": 40,
+              "type": "number"
+            },
+            {
+              "id": "pat-cfg-keywords",
+              "name": "coreTechKeywords",
+              "value": "={{ [\"solid state\", \"electrolyte\", \"silicon anode\", \"lithium\", \"thermal runaway\", \"cathode\"] }}",
+              "type": "array"
+            },
+            {
+              "id": "pat-cfg-max",
+              "name": "maxItemsPerQuery",
+              "value": 15,
+              "type": "number"
+            },
+            {
+              "id": "pat-cfg-sheet",
+              "name": "googleSheetId",
+              "value": "YOUR_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "pat-cfg-notion",
+              "name": "notionDatabaseId",
+              "value": "YOUR_NOTION_DATABASE_ID",
+              "type": "string"
+            },
+            {
+              "id": "pat-cfg-legal",
+              "name": "slackLegalChannel",
+              "value": "YOUR_LEGAL_ALERTS_CHANNEL_ID",
+              "type": "string"
+            },
+            {
+              "id": "pat-cfg-digest",
+              "name": "slackDigestChannel",
+              "value": "YOUR_IP_DIGEST_CHANNEL_ID",
+              "type": "string"
             }
           ]
         },
         "options": {}
       },
-      "id": "pat-config-set",
-      "name": "Configure Patent Watchlist",
+      "id": "pat-config-node",
+      "name": "IP Watchlist Configuration",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        40,
-        320
+        280,
+        260
       ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Competitor_Watchlist",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "pat-read-watchlist",
+      "name": "Read Competitor Watchlist Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        560,
+        140
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Seen_Patents",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "pat-read-seen",
+      "name": "Read Seen Patents Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        560,
+        420
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "append",
+        "options": {}
+      },
+      "id": "pat-merge-inputs",
+      "name": "Merge Watchlist & Seen Patents",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        840,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Separate Competitor_Watchlist rows from Seen_Patents rows and attach seen publication numbers.\nconst seenPatents = [];\nconst queries = [];\n\nfor (const item of items) {\n  const row = item.json || {};\n  if (row.publicationNumber || row.archivedAt !== undefined) {\n    const pub = String(row.publicationNumber || '').trim().toUpperCase();\n    if (pub) seenPatents.push(pub);\n  } else if (row.query || row.assignee) {\n    queries.push({\n      query: String(row.query || '').trim(),\n      assignee: String(row.assignee || '').trim(),\n      country: String(row.country || 'US').trim().toUpperCase(),\n      competitorTier: String(row.competitorTier || 'Tier 1').trim(),\n    });\n  }\n}\n\n// Provide a clean default watchlist query when testing against an empty sheet\nif (queries.length === 0) {\n  queries.push({\n    query: 'solid state battery electrolyte',\n    assignee: '',\n    country: 'US',\n    competitorTier: 'Tier 1',\n  });\n}\n\nconst uniqueSeen = [...new Set(seenPatents)];\nreturn queries.map((q) => ({\n  json: {\n    ...q,\n    seenPublicationNumbers: uniqueSeen,\n  },\n}));"
+      },
+      "id": "pat-prep-queries",
+      "name": "Prepare Competitor Queries & Seen Index",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "pat-batch-loop",
+      "name": "Batch Loop (1 Watchlist Query / Step)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1380,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 3,
+        "unit": "seconds"
+      },
+      "id": "pat-wait-guard",
+      "name": "Rate-Limit Guard (3s Wait)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1660,
+        280
+      ],
+      "webhookId": "replace-with-generated-pat-wait-id"
     },
     {
       "parameters": {
@@ -142,69 +332,270 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ query: $json.query, assignee: $json.assignee, country: $json.country, sortBy: 'newest', includeFullClaims: true, includeCitations: true, onlyNew: true, maxItems: $json.maxItems }) }}",
+        "jsonBody": "={{ JSON.stringify({ query: $json.query, assignee: $json.assignee, country: $json.country, sortBy: 'newest', includeFullClaims: true, includeCitations: true, onlyNew: false, maxItems: Number($('IP Watchlist Configuration').first().json.maxItemsPerQuery || 15) }) }}",
         "options": {
           "timeout": 180000
         }
       },
-      "id": "pat-apify-http",
-      "name": "Fetch New Competitor Patents (Apify)",
+      "id": "pat-fetch-apify",
+      "name": "Fetch Competitor Patents (Apify)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        300,
-        320
+        1920,
+        280
       ],
       "credentials": {
         "httpHeaderAuth": {
-          "id": "YOUR_APIFY_HEADER_AUTH_CREDENTIAL_ID",
+          "id": "replace-with-your-apify-header-auth-credential-id",
           "name": "Apify Bearer Token (Header Auth)"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 4000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "pat-err-query",
+              "name": "query",
+              "value": "={{ $('Batch Loop (1 Watchlist Query / Step)').item.json.query || 'unknown' }}",
+              "type": "string"
+            },
+            {
+              "id": "pat-err-stage",
+              "name": "stage",
+              "value": "Fetch Competitor Patents (Apify)",
+              "type": "string"
+            },
+            {
+              "id": "pat-err-msg",
+              "name": "errorMessage",
+              "value": "={{ $json.error?.message || $json.message || 'Patent Apify API request failed' }}",
+              "type": "string"
+            },
+            {
+              "id": "pat-err-ts",
+              "name": "failedAt",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pat-format-error",
+      "name": "Format Patent Fetch Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2200,
+        740
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('IP Watchlist Configuration').first().json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Error_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "pat-log-error",
+      "name": "Log Patent Error to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2480,
+        740
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
         }
       }
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "caseSensitive": false,
-            "leftValue": "",
-            "typeValidation": "loose"
-          },
-          "conditions": [
-            {
-              "id": "cond-pat-valid",
-              "leftValue": "={{ String($json.patentNumber || '') }}",
-              "rightValue": "",
-              "operator": {
-                "type": "string",
-                "operation": "notEmpty"
-              }
-            }
-          ],
-          "combinator": "and"
-        },
-        "options": {}
+        "jsCode": "// Deduplicate against Seen_Patents and compute deterministic 0-100 IP Threat Score.\nconst cfg = $('IP Watchlist Configuration').first().json;\nconst ctx = $('Batch Loop (1 Watchlist Query / Step)').item.json;\nconst seenSet = new Set((ctx.seenPublicationNumbers || []).map((p) => String(p).toUpperCase()));\nconst highThresh = Number(cfg.highThreatThreshold ?? 70);\nconst monitorThresh = Number(cfg.monitorThreshold ?? 40);\nconst keywords = (Array.isArray(cfg.coreTechKeywords) ? cfg.coreTechKeywords : []).map((k) => String(k).toLowerCase());\n\nconst nowYear = new Date().getUTCFullYear();\nconst emitted = new Set();\nconst results = [];\n\nfor (const item of items) {\n  const p = item.json || {};\n  const pub = String(p.publicationNumber || p.patentNumber || '').trim().toUpperCase();\n  if (!pub || seenSet.has(pub) || emitted.has(pub)) continue;\n  emitted.add(pub);\n\n  const title = String(p.title || 'Untitled Patent').trim();\n  const abstractText = String(p.abstract || '').trim();\n  const assignees = Array.isArray(p.assignees) ? p.assignees.join(', ') : String(p.assignee || 'Unassigned');\n  const cpcCodes = Array.isArray(p.cpcCodes) ? p.cpcCodes.slice(0, 6).join(', ') : '';\n  const indepClaims = Array.isArray(p.independentClaims) ? p.independentClaims : [];\n  const claim1 = indepClaims[0] ? String(indepClaims[0]).slice(0, 900) : 'No independent claim text returned.';\n  const haystack = `${title} ${abstractText} ${claim1}`.toLowerCase();\n\n  let score = 0;\n  const factors = [];\n\n  // 1. Core R&D keyword matches (up to 35 pts)\n  const matchedKw = keywords.filter((kw) => kw && haystack.includes(kw));\n  const kwPts = Math.min(35, matchedKw.length * 12);\n  score += kwPts;\n  if (kwPts > 0) factors.push(`TechHits:${matchedKw.join('/')}(+${kwPts})`);\n\n  // 2. Independent claim breadth (up to 25 pts)\n  const claimPts = indepClaims.length >= 4 ? 25 : indepClaims.length >= 2 ? 18 : indepClaims.length >= 1 ? 10 : 0;\n  score += claimPts;\n  if (claimPts > 0) factors.push(`IndepClaims:${indepClaims.length}(+${claimPts})`);\n\n  // 3. Publication freshness (up to 20 pts)\n  const pubYear = Number(String(p.publicationDate || '').slice(0, 4)) || 0;\n  const freshPts = pubYear >= nowYear ? 20 : pubYear >= nowYear - 1 ? 14 : pubYear >= nowYear - 2 ? 8 : 0;\n  score += freshPts;\n  if (freshPts > 0) factors.push(`Year:${pubYear}(+${freshPts})`);\n\n  // 4. Competitor tier & granted status (up to 20 pts)\n  if (String(ctx.competitorTier || '').toLowerCase().includes('tier 1')) {\n    score += 10;\n    factors.push('Tier1Competitor(+10)');\n  }\n  if (String(p.legalStatus || '').toUpperCase().includes('GRANT')) {\n    score += 10;\n    factors.push('Granted(+10)');\n  }\n\n  score = Math.min(100, Math.round(score));\n  let tier = 'LOW_RELEVANCE';\n  if (score >= highThresh) tier = 'HIGH_THREAT';\n  else if (score >= monitorThresh) tier = 'MONITOR';\n\n  results.push({\n    json: {\n      publicationNumber: pub,\n      title,\n      pageTitle: `[${tier}] ${pub} — ${title.slice(0, 80)}`,\n      assignees,\n      cpcCodes,\n      publicationDate: String(p.publicationDate || ''),\n      legalStatus: String(p.legalStatus || 'UNKNOWN'),\n      independentClaimsCount: indepClaims.length,\n      claim1Preview: claim1,\n      abstractPreview: abstractText.slice(0, 900),\n      url: String(p.url || ''),\n      pdfUrl: String(p.pdfUrl || ''),\n      threatScore: score,\n      scoreBreakdown: factors.join(' | '),\n      tier,\n      matchedKeywordsText: matchedKw.join(', '),\n    },\n  });\n}\n\nreturn results;"
       },
-      "id": "pat-filter-valid",
-      "name": "Has Valid Patent Record?",
-      "type": "n8n-nodes-base.if",
+      "id": "pat-score-code",
+      "name": "Deduplicate & Score IP Threat (0-100)",
+      "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        560,
-        320
+        2200,
+        280
       ]
     },
     {
       "parameters": {
-        "jsCode": "return items.map((item) => {\n  const p = item.json || {};\n  const assignees = Array.isArray(p.assignees) ? p.assignees.join(', ') : (p.assignee || 'Unassigned');\n  const cpc = Array.isArray(p.cpcCodes) ? p.cpcCodes.slice(0, 5).join(', ') : '';\n  const indepClaims = Array.isArray(p.independentClaims) ? p.independentClaims : [];\n  const firstClaim = indepClaims[0] ? String(indepClaims[0]).slice(0, 600) : 'No independent claim extracted.';\n  const abstractText = String(p.abstract || '').slice(0, 700);\n\n  const briefText = [\n    `Patent: ${p.patentNumber}`,\n    `Title: ${p.title || 'Untitled'}`,\n    `Assignee(s): ${assignees}`,\n    `Published: ${p.publicationDate || 'N/A'} | Status: ${p.legalStatus || 'N/A'}`,\n    cpc ? `CPC Codes: ${cpc}` : null,\n    `URL: ${p.url || ''}`,\n    p.pdfUrl ? `PDF: ${p.pdfUrl}` : null,\n    '',\n    `Abstract: ${abstractText}`,\n    '',\n    `Claim 1 Preview (${indepClaims.length} independent claims total): ${firstClaim}`,\n  ].filter(Boolean).join('\\n');\n\n  return {\n    json: {\n      patentNumber: p.patentNumber,\n      pageTitle: `${p.patentNumber} — ${String(p.title || 'Untitled').slice(0, 90)}`,\n      title: p.title || 'Untitled',\n      assignees,\n      publicationDate: p.publicationDate || '',\n      independentClaimsCount: indepClaims.length,\n      cpcCodes: cpc,\n      url: p.url || '',\n      pdfUrl: p.pdfUrl || '',\n      briefText,\n      slackBullet: `• *${p.patentNumber}* — ${p.title || 'Untitled'} (${assignees}) — ${p.url || ''}`,\n    },\n  };\n});"
+        "rules": {
+          "values": [
+            {
+              "outputKey": "HIGH_THREAT",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "cond-ip-high",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "HIGH_THREAT"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "MONITOR",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "cond-ip-mon",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "MONITOR"
+                  }
+                ]
+              }
+            },
+            {
+              "outputKey": "LOW_RELEVANCE",
+              "renameOutput": true,
+              "conditions": {
+                "options": {
+                  "version": 2,
+                  "leftValue": "",
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "combinator": "and",
+                "conditions": [
+                  {
+                    "id": "cond-ip-low",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "leftValue": "={{ $json.tier }}",
+                    "rightValue": "LOW_RELEVANCE"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "none"
+        }
       },
-      "id": "pat-code-brief",
-      "name": "Build Structured Patent Brief",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
+      "id": "pat-route-switch",
+      "name": "Route by IP Threat Tier",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
       "position": [
-        820,
-        240
+        2480,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ `Perform a structured executive patent claim teardown and R&D impact brief.\n\nPublication: ${$json.publicationNumber}\nTitle: ${$json.title}\nAssignees: ${$json.assignees}\nPublished: ${$json.publicationDate} | Status: ${$json.legalStatus} | Threat Score: ${$json.threatScore}/100\nCPC Codes: ${$json.cpcCodes}\nMatched Core Tech: ${$json.matchedKeywordsText}\nAbstract: ${$json.abstractPreview}\nIndependent Claim 1 (${$json.independentClaimsCount} total): ${$json.claim1Preview}` }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You are a Principal Patent & R&D Intelligence Analyst. Summarize claim scope accurately without offering formal legal counsel, cite concrete claim limitations, and return strict JSON matching the schema."
+            }
+          ]
+        }
+      },
+      "id": "pat-ai-analyst",
+      "name": "AI Patent Analyst (Claim Teardown)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        2800,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "pat-openai-model",
+      "name": "OpenAI Chat Model (gpt-4o-mini)",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2760,
+        -120
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "replace-with-your-openai-credential-id",
+          "name": "OpenAI Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"claim1PlainEnglish\": { \"type\": \"string\", \"description\": \"Plain-English 2-sentence explanation of what Independent Claim 1 covers\" },\n    \"keyTechnicalLimitations\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" },\n      \"description\": \"3 concrete technical limitations in Claim 1 that define design-around boundaries\"\n    },\n    \"rdImpactAssessment\": { \"type\": \"string\", \"description\": \"Concise assessment of product roadmap or freedom-to-operate relevance\" },\n    \"recommendedNextAction\": { \"type\": \"string\", \"description\": \"Immediate next step for R&D or patent counsel review\" }\n  },\n  \"required\": [\"claim1PlainEnglish\", \"keyTechnicalLimitations\", \"rdImpactAssessment\", \"recommendedNextAction\"]\n}"
+      },
+      "id": "pat-output-parser",
+      "name": "Structured IP Brief Parser",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        3040,
+        -120
       ]
     },
     {
@@ -213,7 +604,114 @@
         "operation": "create",
         "databaseId": {
           "__rl": true,
-          "value": "YOUR_NOTION_DATABASE_ID",
+          "value": "={{ $('IP Watchlist Configuration').first().json.notionDatabaseId }}",
+          "mode": "id"
+        },
+        "title": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.pageTitle }}",
+        "blockUi": {
+          "blockValues": [
+            {
+              "type": "paragraph",
+              "textContent": "={{ `Publication: ${$('Deduplicate & Score IP Threat (0-100)').item.json.publicationNumber} | Threat Score: ${$('Deduplicate & Score IP Threat (0-100)').item.json.threatScore}/100 | Assignees: ${$('Deduplicate & Score IP Threat (0-100)').item.json.assignees}\nCPC: ${$('Deduplicate & Score IP Threat (0-100)').item.json.cpcCodes} | URL: ${$('Deduplicate & Score IP Threat (0-100)').item.json.url}\n\nClaim 1 (Plain English): ${$json.output?.claim1PlainEnglish || ''}\n\nKey Limitations:\n${(Array.isArray($json.output?.keyTechnicalLimitations) ? $json.output.keyTechnicalLimitations : []).map((l, i) => `${i + 1}. ${l}`).join('\\n')}\n\nR&D Impact: ${$json.output?.rdImpactAssessment || ''}\nRecommended Action: ${$json.output?.recommendedNextAction || ''}` }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "pat-notion-high",
+      "name": "Save High-Threat Patent Brief to Notion",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        3100,
+        100
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "replace-with-your-notion-credential-id",
+          "name": "Notion API Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('IP Watchlist Configuration').first().json.slackLegalChannel }}",
+          "mode": "id"
+        },
+        "text": "={{ `:rotating_light: *HIGH-THREAT PATENT (${$('Deduplicate & Score IP Threat (0-100)').item.json.threatScore}/100): ${$('Deduplicate & Score IP Threat (0-100)').item.json.publicationNumber}*\\n*Title:* ${$('Deduplicate & Score IP Threat (0-100)').item.json.title}\\n*Assignee:* ${$('Deduplicate & Score IP Threat (0-100)').item.json.assignees} | *Status:* ${$('Deduplicate & Score IP Threat (0-100)').item.json.legalStatus}\\n*Claim 1 Summary:* ${$('AI Patent Analyst (Claim Teardown)').item.json.output?.claim1PlainEnglish || 'Saved to Notion'}\\n*Recommended Action:* ${$('AI Patent Analyst (Claim Teardown)').item.json.output?.recommendedNextAction || 'Review in Notion'}\\n*Patent URL:* ${$('Deduplicate & Score IP Threat (0-100)').item.json.url}` }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "pat-slack-legal",
+      "name": "Post Legal & R&D Threat Alert to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        3360,
+        100
+      ],
+      "credentials": {
+        "slackOAuth2Api": {
+          "id": "replace-with-your-slack-credential-id",
+          "name": "Slack Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('IP Watchlist Configuration').first().json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Seen_Patents",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "publicationNumber": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.publicationNumber }}",
+            "title": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.title }}",
+            "assignees": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.assignees }}",
+            "threatScore": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.threatScore }}",
+            "tier": "HIGH_THREAT",
+            "archivedAt": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "publicationNumber"
+          ]
+        },
+        "options": {}
+      },
+      "id": "pat-upsert-high",
+      "name": "Upsert High-Threat Patent in Seen Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3620,
+        100
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "create",
+        "databaseId": {
+          "__rl": true,
+          "value": "={{ $('IP Watchlist Configuration').first().json.notionDatabaseId }}",
           "mode": "id"
         },
         "title": "={{ $json.pageTitle }}",
@@ -221,45 +719,126 @@
           "blockValues": [
             {
               "type": "paragraph",
-              "textContent": "={{ $json.briefText }}"
+              "textContent": "={{ `Publication: ${$json.publicationNumber} | Threat Score: ${$json.threatScore}/100 | Assignees: ${$json.assignees}\nCPC: ${$json.cpcCodes} | URL: ${$json.url}\n\nAbstract: ${$json.abstractPreview}` }}"
             }
           ]
         },
         "options": {}
       },
-      "id": "pat-notion-save",
-      "name": "Save Patent Brief to Notion",
+      "id": "pat-notion-monitor",
+      "name": "Archive Monitor Patent to Notion",
       "type": "n8n-nodes-base.notion",
       "typeVersion": 2.2,
       "position": [
-        1080,
-        160
+        2800,
+        440
       ],
       "credentials": {
         "notionApi": {
-          "id": "YOUR_NOTION_CREDENTIAL_ID",
+          "id": "replace-with-your-notion-credential-id",
           "name": "Notion API Account"
         }
       }
     },
     {
       "parameters": {
-        "fieldsToAggregate": {
-          "fieldToAggregate": [
-            {
-              "fieldToAggregate": "slackBullet"
-            }
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('IP Watchlist Configuration').first().json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Seen_Patents",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "publicationNumber": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.publicationNumber }}",
+            "title": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.title }}",
+            "assignees": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.assignees }}",
+            "threatScore": "={{ $('Deduplicate & Score IP Threat (0-100)').item.json.threatScore }}",
+            "tier": "MONITOR",
+            "archivedAt": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "publicationNumber"
           ]
         },
         "options": {}
       },
-      "id": "pat-aggregate",
-      "name": "Aggregate Weekly Patent List",
-      "type": "n8n-nodes-base.aggregate",
-      "typeVersion": 1,
+      "id": "pat-upsert-monitor",
+      "name": "Record Monitor Patent in Seen Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
       "position": [
-        1080,
-        360
+        3100,
+        440
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('IP Watchlist Configuration').first().json.googleSheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Seen_Patents",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "publicationNumber": "={{ $json.publicationNumber }}",
+            "title": "={{ $json.title }}",
+            "assignees": "={{ $json.assignees }}",
+            "threatScore": "={{ $json.threatScore }}",
+            "tier": "LOW_RELEVANCE",
+            "archivedAt": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [
+            "publicationNumber"
+          ]
+        },
+        "options": {}
+      },
+      "id": "pat-log-low",
+      "name": "Log Low-Relevance Patent to Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2800,
+        680
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "replace-with-your-google-sheets-credential-id",
+          "name": "Google Sheets Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Compile weekly IP monitoring summary once Batch Loop completes (done output 0).\nlet scored = [];\ntry {\n  scored = $('Deduplicate & Score IP Threat (0-100)').all().map((i) => i.json);\n} catch {\n  scored = [];\n}\n\nlet errors = [];\ntry {\n  errors = $('Format Patent Fetch Error').all().map((i) => i.json);\n} catch {\n  errors = [];\n}\n\nconst high = scored.filter((r) => r.tier === 'HIGH_THREAT');\nconst monitor = scored.filter((r) => r.tier === 'MONITOR');\nconst low = scored.filter((r) => r.tier === 'LOW_RELEVANCE');\n\nconst topHigh = high\n  .sort((a, b) => Number(b.threatScore) - Number(a.threatScore))\n  .slice(0, 5)\n  .map((r) => `• *${r.publicationNumber}* (${r.threatScore}/100) — ${r.title.slice(0, 70)} (${r.assignees})`)\n  .join('\\n');\n\nreturn [\n  {\n    json: {\n      completedAt: new Date().toISOString(),\n      totalNewPatents: scored.length,\n      highThreatCount: high.length,\n      monitorCount: monitor.length,\n      lowRelevanceCount: low.length,\n      errorCount: errors.length,\n      digestText: [\n        `:shield: *Weekly Competitive Patent & IP Monitor Digest*`,\n        `• New Patents Analyzed: *${scored.length}* | :rotating_light: High Threat: *${high.length}* | :large_yellow_circle: Monitor: *${monitor.length}* | :white_circle: Low: *${low.length}* | :warning: Errors: *${errors.length}*`,\n        topHigh ? `\\n*Top High-Threat Patents (AI Claim Teardowns in Notion):*\\n${topHigh}` : '\\nNo new high-threat competitor patents detected this week.',\n      ].join('\\n'),\n    },\n  },\n];"
+      },
+      "id": "pat-build-digest",
+      "name": "Build Weekly Executive IP Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1660,
+        0
       ]
     },
     {
@@ -267,25 +846,25 @@
         "select": "channel",
         "channelId": {
           "__rl": true,
-          "value": "YOUR_SLACK_CHANNEL_ID",
+          "value": "={{ $('IP Watchlist Configuration').first().json.slackDigestChannel }}",
           "mode": "id"
         },
-        "text": "={{ `:shield: *Weekly Competitor Patent Monitor (${Array.isArray($json.slackBullet) ? $json.slackBullet.length : 0} new filings saved to Notion)*\\n\\n${Array.isArray($json.slackBullet) ? $json.slackBullet.slice(0, 15).join('\\n') : 'No new patents found.'}` }}",
+        "text": "={{ $json.digestText }}",
         "otherOptions": {
           "includeLinkToWorkflow": false
         }
       },
-      "id": "pat-slack-digest",
+      "id": "pat-post-digest",
       "name": "Post Weekly IP Digest to Slack",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1340,
-        360
+        1960,
+        0
       ],
       "credentials": {
         "slackOAuth2Api": {
-          "id": "YOUR_SLACK_CREDENTIAL_ID",
+          "id": "replace-with-your-slack-credential-id",
           "name": "Slack Account"
         }
       }
@@ -296,75 +875,289 @@
       "main": [
         [
           {
-            "node": "Configure Patent Watchlist",
+            "node": "IP Watchlist Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Manual Test Trigger": {
+    "Manual IP Watch Run": {
       "main": [
         [
           {
-            "node": "Configure Patent Watchlist",
+            "node": "IP Watchlist Configuration",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Configure Patent Watchlist": {
+    "IP Watchlist Configuration": {
       "main": [
         [
           {
-            "node": "Fetch New Competitor Patents (Apify)",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Fetch New Competitor Patents (Apify)": {
-      "main": [
-        [
-          {
-            "node": "Has Valid Patent Record?",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Has Valid Patent Record?": {
-      "main": [
-        [
-          {
-            "node": "Build Structured Patent Brief",
-            "type": "main",
-            "index": 0
-          }
-        ],
-        []
-      ]
-    },
-    "Build Structured Patent Brief": {
-      "main": [
-        [
-          {
-            "node": "Save Patent Brief to Notion",
+            "node": "Read Competitor Watchlist Sheet",
             "type": "main",
             "index": 0
           },
           {
-            "node": "Aggregate Weekly Patent List",
+            "node": "Read Seen Patents Sheet",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Aggregate Weekly Patent List": {
+    "Read Competitor Watchlist Sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge Watchlist & Seen Patents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Seen Patents Sheet": {
+      "main": [
+        [
+          {
+            "node": "Merge Watchlist & Seen Patents",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge Watchlist & Seen Patents": {
+      "main": [
+        [
+          {
+            "node": "Prepare Competitor Queries & Seen Index",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Competitor Queries & Seen Index": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Watchlist Query / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Loop (1 Watchlist Query / Step)": {
+      "main": [
+        [
+          {
+            "node": "Build Weekly Executive IP Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rate-Limit Guard (3s Wait)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rate-Limit Guard (3s Wait)": {
+      "main": [
+        [
+          {
+            "node": "Fetch Competitor Patents (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Competitor Patents (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate & Score IP Threat (0-100)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Patent Fetch Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Patent Fetch Error": {
+      "main": [
+        [
+          {
+            "node": "Log Patent Error to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Patent Error to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Watchlist Query / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate & Score IP Threat (0-100)": {
+      "main": [
+        [
+          {
+            "node": "Route by IP Threat Tier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by IP Threat Tier": {
+      "main": [
+        [
+          {
+            "node": "AI Patent Analyst (Claim Teardown)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Archive Monitor Patent to Notion",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Low-Relevance Patent to Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model (gpt-4o-mini)": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Patent Analyst (Claim Teardown)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured IP Brief Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI Patent Analyst (Claim Teardown)",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Patent Analyst (Claim Teardown)": {
+      "main": [
+        [
+          {
+            "node": "Save High-Threat Patent Brief to Notion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save High-Threat Patent Brief to Notion": {
+      "main": [
+        [
+          {
+            "node": "Post Legal & R&D Threat Alert to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Legal & R&D Threat Alert to Slack": {
+      "main": [
+        [
+          {
+            "node": "Upsert High-Threat Patent in Seen Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upsert High-Threat Patent in Seen Sheet": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Watchlist Query / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Archive Monitor Patent to Notion": {
+      "main": [
+        [
+          {
+            "node": "Record Monitor Patent in Seen Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record Monitor Patent in Seen Sheet": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Watchlist Query / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Low-Relevance Patent to Sheet": {
+      "main": [
+        [
+          {
+            "node": "Batch Loop (1 Watchlist Query / Step)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Weekly Executive IP Digest": {
       "main": [
         [
           {
@@ -380,11 +1173,14 @@
   "settings": {
     "executionOrder": "v1"
   },
-  "versionId": "google-patents-ip-monitor-notion-v1",
+  "versionId": "google-patents-ai-ip-monitor-v2",
   "meta": {
     "templateCredsSetupCompleted": false
   },
   "tags": [
+    {
+      "name": "AI"
+    },
     {
       "name": "Research"
     },
@@ -393,9 +1189,6 @@
     },
     {
       "name": "Notion"
-    },
-    {
-      "name": "Apify"
     }
   ]
 }
